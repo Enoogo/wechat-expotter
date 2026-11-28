@@ -1,0 +1,2 @@
+Pillow>=11,<13
+pycryptodome>=3.20,<4

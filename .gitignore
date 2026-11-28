@@ -1,0 +1,24 @@
+# 本机数据 / 密钥（绝对不要提交）
+key.txt
+image_key.json
+config.json
+logs/
+backups/
+cache/
+__pycache__/
+*.pyc
+
+# 导出结果
+export_report.json
+朋友圈/
+朋友圈_*/
+WeChatExport/
+*.db
+*.db-wal
+*.db-shm
+moments.json
+session.json
+settings.json
+build/
+dist/
+*.zip
