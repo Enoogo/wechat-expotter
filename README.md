@@ -2,6 +2,8 @@
 
 用于 Windows 的微信本地聊天记录导出和分析工具。导出器生成可在浏览器查看的 HTML。AnalysisTool 读取导出文件，提供消息统计、搜索、朋友圈互动分析和 CSV 导出。
 
+>名字为什么叫expotter而不是exporter呢？因为exporter已经有了。
+
 ## 从源码运行
 
 1. 安装带 Tkinter 的 64 位 Python 3.11。安装时启用 PATH 或使用 Python Launcher。
