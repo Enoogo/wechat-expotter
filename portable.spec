@@ -10,7 +10,10 @@ analysis = root / "AnalysisTool"
 vendor = tools / "lib"
 sys.path.insert(0, str(vendor))
 
-licenses = [("licenses/pilk/LICENSE", str(vendor / "pilk-0.2.4.dist-info" / "LICENSE"), "DATA")]
+licenses = [
+    ("licenses/WeChatExpotter/LICENSE", str(root / "LICENSE"), "DATA"),
+    ("licenses/pilk/LICENSE", str(vendor / "pilk-0.2.4.dist-info" / "LICENSE"), "DATA"),
+]
 python_license = Path(sys.base_prefix) / "LICENSE.txt"
 if python_license.is_file():
     licenses.append(("licenses/CPython/LICENSE.txt", str(python_license), "DATA"))
