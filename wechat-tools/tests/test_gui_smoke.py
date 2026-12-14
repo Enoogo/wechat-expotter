@@ -13,6 +13,8 @@ for name in ("showinfo", "showerror", "showwarning", "askyesno", "askokcancel"):
     setattr(messagebox, name, lambda *a, **k: True)
 gui.antirevoke.backup_groups = lambda: []  # 启动测试只使用空备份列表
 gui.App.refresh_sessions = lambda self: None
+# 冒烟测试不要真的去扫描本机微信进程内存并写 key.txt
+gui.App._start_key_watcher = lambda self: None
 
 root = tk.Tk()
 app = gui.App(root)

@@ -31,6 +31,7 @@ import wxmedia
 import wxexport
 import antirevoke
 import wxsns
+import wxkey
 
 from expandable_tree import ExpandableTree
 from app_version import APP_VERSION
@@ -646,6 +647,14 @@ class App:
         self.session_counts = {}
         self.iid_to_user = {}
         self.anti_status = []
+        self._key_watch_stop = threading.Event()
+        self._key_watch_lock = threading.Lock()
+        self._key_watch_state = {"data_root": "", "account": "",
+                                 "enabled": False, "busy": False}
+        self._key_watch_thread = None
+        self._key_fetch_deferred_refresh = False
+        self._key_need_cache_sig = None
+        self._key_need_cache_value = False
 
         self.export_log = wxcore.Logger("export", echo=False,
                                         callback=lambda l: self.queue.put(("log_export", l)))
@@ -697,6 +706,9 @@ class App:
             value="点击气泡才显示" if self.settings.get("html_hover_trigger") == "click"
             else "鼠标移上去就显示")
         self.open_after = tk.BooleanVar(value=self.settings.get("open_after_export", True))
+        self.auto_fetch_key = tk.BooleanVar(
+            value=self.settings.get("auto_fetch_key", True))
+        self.key_fetch_state = tk.StringVar(value="")
         self.image_key = tk.StringVar(value=self.settings.get("image_key", ""))
         self.sns = tk.BooleanVar(value=self.settings.get("sns_export", True))
         self.sns_images = tk.BooleanVar(value=self.settings.get("sns_images", True))
@@ -744,6 +756,7 @@ class App:
         self._refresh_image_key_state()
         self._refresh_autostart()
         self.root.after_idle(self._startup_backups)
+        self.root.after(800, self._start_key_watcher)
         if os.path.isdir(self.data_root.get()):
             self.root.after(260, self.refresh_sessions)
         else:
@@ -922,8 +935,9 @@ class App:
         self.key_hint = ttk.Frame(f)
         if not wxcore.has_db_key():
             self.key_hint.pack(fill="x", pady=(6, 0))
-            ttk.Label(self.key_hint, text="首次使用请先选择 xwechat_files。已有 key.txt 可直接导入，也可以在设置中填写密钥。").pack(side="left")
+            ttk.Label(self.key_hint, text="首次使用请先选择 xwechat_files。登录微信后会自动从内存获取密钥，也可导入 key.txt 或在设置中填写。").pack(side="left")
             ttk.Button(self.key_hint, text="导入 key.txt", command=self.pick_db_key).pack(side="left", padx=6)
+            ttk.Button(self.key_hint, text="从微信获取", command=self.fetch_key_manual).pack(side="left")
 
         body = ttk.Panedwindow(f, orient="horizontal")
         body.pack(fill="both", expand=True, pady=8)
@@ -1321,6 +1335,18 @@ class App:
         ttk.Button(krow, text="导入 key.txt", command=self.pick_db_key).pack(side="left", padx=4)
         ttk.Label(krow, textvariable=self.db_key_state, style="Dim.TLabel").pack(
             side="left", padx=6)
+        fetchrow = ttk.Frame(inner)
+        fetchrow.pack(fill="x", pady=2)
+        ttk.Label(fetchrow, text="自动获取密钥", width=16).pack(side="left")
+        ttk.Checkbutton(fetchrow, text="登录微信后自动从内存获取",
+                        variable=self.auto_fetch_key).pack(side="left")
+        ttk.Button(fetchrow, text="立即从微信获取",
+                   command=self.fetch_key_manual).pack(side="left", padx=6)
+        ttk.Label(fetchrow, textvariable=self.key_fetch_state,
+                  style="Dim.TLabel").pack(side="left", padx=6)
+        ttk.Label(inner, text="只读取当前登录微信的进程内存，不注入、不修改微信；"
+                              "校验通过后把数据库主密钥保存到程序目录的 key.txt。",
+                  style="Dim.TLabel").pack(anchor="w", pady=(0, 2))
         row("默认起始日期", lambda p: ttk.Entry(p, textvariable=self.since, width=14),
             "如 2026-01-01，空=不限")
         row("默认结束日期", lambda p: ttk.Entry(p, textvariable=self.until, width=14), "空=不限")
@@ -1740,6 +1766,7 @@ class App:
             "data_root": self.data_root.get().strip(),
             "account": self.account.get().strip(),
             "out_dir": self.out_dir.get().strip(),
+            "auto_fetch_key": self.auto_fetch_key.get(),
             "since": self.since.get().strip(),
             "until": self.until.get().strip(),
             "voice_mode": self.voice_mode.get(),
@@ -1827,6 +1854,7 @@ class App:
         s = self.settings
         mapping = {
             "data_root": self.data_root, "account": self.account, "out_dir": self.out_dir,
+            "auto_fetch_key": self.auto_fetch_key,
             "auto_clean_backups": self.auto_clean_backups,
             "incremental": self.incremental,
             "since": self.since, "until": self.until,
@@ -1919,7 +1947,9 @@ class App:
 
 1) 导出聊天记录
    · 「数据目录」填微信的 xwechat_files 目录（默认 %USERPROFILE%\\Documents\\xwechat_files）。
-   · 先选择 xwechat_files，程序会识别目录中的 key.txt。也可以在「设置」中导入文件或填入密钥。
+   · 登录电脑版微信后，程序会在后台只读扫描微信进程内存，自动读取并校验数据库密钥，
+     校验通过后保存为程序目录的 key.txt（不注入、不修改微信）。可在「设置」中关闭。
+   · 也可以导入 key.txt 或在「设置」中填写密钥；自动获取失败时仍可手动导入。
    · 点「扫描账号 / 刷新会话」，左边会列出所有会话；按住 Ctrl / Shift 可以多选，不选就是全部。
    · 默认「连贯连续」：每个会话一个文件夹，index.html 打开就是聊天界面，
      滚动时按需加载 days\ 里每天的数据，从最早一天一直滑到最新一天；
@@ -2009,10 +2039,10 @@ class App:
 
 5) 设置 / 文件位置
    · 「设置」页可以改 config.json 里的每一项：数据目录、输出目录、**数据库 key**、
-     默认条数/日期、语音、图片/视频/头像/文件/表情、网页格式与时间格式、
-     气泡颜色 / 悬浮菜单排列与显示方式 / 语音转文字默认开关、
+     登录微信后自动获取密钥、默认条数/日期、语音、图片/视频/头像/文件/表情、
+     网页格式与时间格式、气泡颜色 / 悬浮菜单排列与显示方式 / 语音转文字默认开关、
      朋友圈下载与匹配 / 点赞时间、撤回提示与窗口、开机自启动。
-   · key.txt        微信数据库解密密钥，绝对不要外传。
+   · key.txt        微信数据库解密密钥（可自动获取，也可手动导入），绝对不要外传。
    · image_key.json 图片 / 表情 AES 密钥缓存（也是保密的）。
    · config.json    全部设置。
    · logs           每次操作的详细日志，排错先看这里。
@@ -2026,6 +2056,7 @@ class App:
    · 朋友圈图片严格模式下覆盖率受限于微信本地缓存（对不上就标「本机没有」，绝不串图）；
      朋友圈原图 CDN 常常需要加密 token，自动下载可能失败。
    · 聊天记录分析工具在 AnalysisTool\ 里（tkinter 桌面版，双击「启动分析工具.cmd」）。
+   · 自动获取密钥依赖当前微信版本的进程内存特征；微信更新后若失效会提示，仍可手动导入 key.txt。
    · 已经被撤回、且当时没装防撤回的消息，原文通常无法恢复
      （微信自己的 alpha_message_recall_v1 偶尔留了副本，导出时会自动用上）。
    · 电脑休眠期间别人发了又撤回、而本地从来没收到过原消息的，抓不到原文（服务器没下发）；
@@ -2191,6 +2222,35 @@ class App:
                         self.db_key_state.set("已验证并保存")
                         self.key_hint.pack_forget()
                         self.logger.ok("数据库密钥已验证，已保存到程序目录的 key.txt")
+                    elif kind == "key_fetch_state":
+                        self.key_fetch_state.set(str(payload[0]))
+                    elif kind == "key_fetch_log":
+                        self.logger.warn(str(payload[0]))
+                    elif kind == "key_fetched":
+                        account = str(payload[0] or "")
+                        source = str(payload[1] or "auto") if len(payload) > 1 else "auto"
+                        self.db_key.set("")
+                        self.db_key_state.set("已验证并保存")
+                        self.key_hint.pack_forget()
+                        self.key_fetch_state.set("已获取")
+                        if account:
+                            self.account.set(account)
+                        self._save_settings()
+                        how = ("自动从微信内存获取" if source == "auto"
+                               else "从微信内存获取")
+                        self.logger.ok(
+                            f"数据库密钥已{how}并通过账号数据库校验，"
+                            "已保存到程序目录的 key.txt"
+                            + (f"（账号 {account}）" if account else ""))
+                        if self._jobs:
+                            self._key_fetch_deferred_refresh = True
+                        else:
+                            self.root.after(100, self.refresh_sessions)
+                        if source == "manual":
+                            messagebox.showinfo(
+                                "已获取数据库密钥",
+                                "已从微信内存读取并验证密钥，保存到程序目录的 key.txt。"
+                                + (f"\n已切换到账号：{account}" if account else ""))
                     elif kind == "accounts":
                         self.cmb_account.configure(values=payload[0])
                         if getattr(self, "cmb_account_sns", None) is not None:
@@ -2248,6 +2308,10 @@ class App:
             pass
         finally:
             try:
+                self._sync_key_watch_state()
+            except Exception:
+                pass
+            try:
                 self.root.after(120, self._pump)
             except Exception:
                 pass
@@ -2274,6 +2338,9 @@ class App:
         self._update_job_buttons()
         if not self.busy:
             self.status_text.set("就绪")
+            if getattr(self, "_key_fetch_deferred_refresh", False):
+                self._key_fetch_deferred_refresh = False
+                self.root.after(150, self.refresh_sessions)
 
     def _run(self, fn, name="任务", logger=None, kind="other"):
         if (kind in self._jobs or "other" in self._jobs or
@@ -2371,6 +2438,146 @@ class App:
         self._refresh_image_key_state()
         self.logger.ok("图片密钥已保存")
 
+    # ------------------------------------------------------------------ #
+    # 数据库密钥：登录微信后自动从进程内存读取（只读，不注入）
+    # ------------------------------------------------------------------ #
+    def _sync_key_watch_state(self):
+        data_root = self.data_root.get().strip().strip('"')
+        with self._key_watch_lock:
+            self._key_watch_state.update({
+                "data_root": data_root,
+                "account": self.account.get().strip(),
+                "enabled": bool(self.auto_fetch_key.get()),
+                "busy": bool(self._jobs),
+            })
+
+    def _start_key_watcher(self):
+        if not wxkey.is_supported():
+            return
+        if self._key_watch_thread and self._key_watch_thread.is_alive():
+            return
+        self._key_watch_thread = threading.Thread(
+            target=self._key_watch_loop, name="wxkey-watch", daemon=True)
+        self._key_watch_thread.start()
+
+    def _key_watch_needs_key(self, data_root, account):
+        """当前 key.txt 是否缺失/与所选账号不匹配。结果按密钥文件变化缓存。"""
+        try:
+            accounts = wxcore.discover_accounts(data_root)
+        except Exception:
+            return False
+        if not accounts:
+            return False
+        if not wxcore.has_db_key():
+            return True
+        try:
+            stat = os.stat(wxcore.DB_KEY_PATH)
+            key_sig = (stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            key_sig = None
+        cache_sig = (data_root, account, key_sig)
+        if cache_sig == getattr(self, "_key_need_cache_sig", None):
+            return self._key_need_cache_value
+        try:
+            master = wxcore.read_key()
+        except Exception:
+            result = True
+        else:
+            target = next((a for a in accounts if a.wxid == account), None)
+            if target is not None:
+                result = not wxcore.verify_master_key(
+                    master, os.path.join(target.db_storage, "session", "session.db"))
+            else:
+                result = not any(
+                    wxcore.verify_master_key(
+                        master, os.path.join(a.db_storage, "session", "session.db"))
+                    for a in accounts)
+        self._key_need_cache_sig = cache_sig
+        self._key_need_cache_value = result
+        return result
+
+    def _key_watch_loop(self):
+        last_error = None
+        last_sig = None
+        next_try = 0.0
+        while not self._key_watch_stop.wait(3.0):
+            with self._key_watch_lock:
+                state = dict(self._key_watch_state)
+            if not state.get("enabled") or state.get("busy"):
+                continue
+            data_root = state.get("data_root") or ""
+            account = state.get("account") or ""
+            if not data_root or not os.path.isdir(data_root):
+                continue
+            if os.environ.get("WCKEY", "").strip():
+                continue
+            try:
+                pids = wxkey.weixin_pids()
+            except Exception:
+                continue
+            if not pids:
+                last_error = None
+                last_sig = None
+                next_try = 0.0
+                continue
+            sig = (data_root, account, tuple(sorted(pids)))
+            if sig != last_sig:
+                last_sig = sig
+                last_error = None
+                next_try = 0.0
+            if not self._key_watch_needs_key(data_root, account):
+                continue
+            now = time.monotonic()
+            if now < next_try:
+                continue
+            next_try = now + 8.0
+            try:
+                result = wxkey.fetch_master_key(data_root, save=True)
+            except wxkey.KeyUnavailable as exc:
+                message = str(exc)
+                if message != last_error:
+                    last_error = message
+                    self.queue.put(("key_fetch_state", "未获取（详见日志）"))
+                    self.queue.put(("key_fetch_log", "自动获取数据库密钥未成功：" + message))
+                continue
+            except Exception as exc:
+                message = f"读取微信进程内存出错：{exc}"
+                if message != last_error:
+                    last_error = message
+                    self.queue.put(("key_fetch_state", "未获取（详见日志）"))
+                    self.queue.put(("key_fetch_log", message))
+                continue
+            last_error = None
+            next_try = time.monotonic() + 8.0
+            self.queue.put(("key_fetched", result.account, "auto"))
+
+    def fetch_key_manual(self):
+        if os.environ.get("WCKEY", "").strip():
+            messagebox.showwarning(
+                "正在使用环境变量", "请先取消 WCKEY 并重启程序，再自动获取密钥。")
+            return
+        if not wxkey.is_supported():
+            messagebox.showwarning(
+                "无法自动获取", "自动获取密钥仅支持 64 位 Windows 和 64 位微信。\n"
+                               "仍可在设置中粘贴密钥或导入 key.txt。")
+            return
+        data_root = self.data_root.get().strip().strip('"')
+        if not data_root or not os.path.isdir(data_root):
+            messagebox.showwarning("缺少数据目录", "请先选择微信的 xwechat_files 目录。")
+            return
+
+        def job():
+            self.queue.put(("key_fetch_state", "正在读取微信内存…"))
+            try:
+                result = wxkey.fetch_master_key(data_root, save=True)
+            except wxkey.KeyUnavailable as exc:
+                self.queue.put(("key_fetch_state", "未获取"))
+                self.queue.put(("error", "未能自动获取密钥",
+                                str(exc) + "\n\n仍可在设置中粘贴密钥或导入 key.txt。"))
+                return
+            self.queue.put(("key_fetched", result.account, "manual"))
+
+        self._run(job, "获取微信密钥", logger=self.logger)
 
     def refresh_sessions(self, *, key_file=None, key_hex=None):
         if self._jobs:
@@ -2383,6 +2590,7 @@ class App:
         self.session_counts = {}
         self.fill_sessions()
         wanted = self.account.get().strip()
+        auto_fetch = bool(self.auto_fetch_key.get())
         if key_file or key_hex:
             if os.environ.get("WCKEY", "").strip():
                 messagebox.showwarning("正在使用环境变量", "请先取消 WCKEY 并重启程序，再导入文件。")
@@ -2406,8 +2614,12 @@ class App:
                 wxcore.import_db_key(selected, wxcore.read_key(key_file, key_hex))
                 self.queue.put(("db_key_saved",))
             elif not wxcore.has_db_key():
-                self.queue.put(("status", "已找到账号，请前往「设置」导入自己的 key.txt 或填写密钥。"))
-                self.logger.warn("尚未设置数据库密钥。请确认账号后，在「设置」中导入 key.txt。")
+                if auto_fetch:
+                    self.queue.put(("status", "已找到账号，正在等待微信登录后自动获取密钥…"))
+                    self.logger.info("尚未设置数据库密钥，程序会在微信登录后自动从进程内存获取。")
+                else:
+                    self.queue.put(("status", "已找到账号，请前往「设置」导入自己的 key.txt 或填写密钥。"))
+                    self.logger.warn("尚未设置数据库密钥。请确认账号后，在「设置」中导入 key.txt。")
                 return
             store = wxcore.Store(data_root, account=selected.wxid, logger=self.logger)
             try:
@@ -2495,8 +2707,9 @@ class App:
         out = self.out_dir.get().strip()
         if not wxcore.has_db_key():
             messagebox.showwarning("缺数据库 key",
-                                   "请先到「设置」页填写数据库 key（64 位十六进制），"
-                                   "它会保存成程序目录下的 key.txt。")
+                                   "还没有数据库密钥。请确认已登录电脑版微信，"
+                                   "程序会在登录后自动从内存获取；也可以到「设置」页"
+                                   "导入 key.txt 或填写密钥。")
             return
         if not out:
             messagebox.showwarning("缺少输出目录", "请先选一个输出目录")
@@ -2618,8 +2831,9 @@ class App:
         data_root = self.data_root.get().strip()
         if not wxcore.has_db_key():
             messagebox.showwarning("缺数据库 key",
-                                   "请先到「设置」页填写数据库 key（64 位十六进制），"
-                                   "它会保存成程序目录下的 key.txt。")
+                                   "还没有数据库密钥。请确认已登录电脑版微信，"
+                                   "程序会在登录后自动从内存获取；也可以到「设置」页"
+                                   "导入 key.txt 或填写密钥。")
             return
         if not data_root:
             messagebox.showwarning("缺少数据目录", "请先选择微信数据目录（xwechat_files）")
@@ -3395,6 +3609,7 @@ def main():
         app = App(root)
 
         def close():
+            app._key_watch_stop.set()
             for event in app.cancel_flags.values():
                 event.set()
             root.destroy()

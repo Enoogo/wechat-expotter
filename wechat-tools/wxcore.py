@@ -23,6 +23,7 @@ import base64
 import wave
 import shutil
 import struct
+import hmac
 import hashlib
 import tempfile
 import datetime
@@ -107,6 +108,7 @@ DEFAULT_CONFIG = {
     # ---- 其它 ----
     "autostart": False,           # 登录 Windows 后自动跑防撤回守护
     "autostart_gui": False,       # 登录 Windows 后直接打开导出界面
+    "auto_fetch_key": True,       # 登录微信后从微信进程内存自动获取数据库主密钥
     "image_key": "",              # 手动填的图片 AES 密钥（也保存在 image_key.json）
 }
 
@@ -380,6 +382,32 @@ def derive_db_key(master: bytes, db_path: str) -> bytes:
     with open(db_path, "rb") as f:
         salt = f.read(16)
     return hashlib.pbkdf2_hmac("sha512", master, salt, KDF_ROUNDS, dklen=32)
+
+
+def verify_master_page(master: bytes, page1: bytes) -> bool:
+    """用 SQLCipher 4 第 1 页的 HMAC 判断主密钥是否属于该数据库。"""
+    if not isinstance(master, (bytes, bytearray)) or len(master) != 32:
+        return False
+    if not page1 or len(page1) < CIPHER_PAGE_SIZE:
+        return False
+    salt = bytes(page1[:16])
+    enc_key = hashlib.pbkdf2_hmac("sha512", bytes(master), salt, KDF_ROUNDS, dklen=32)
+    mac_salt = bytes(b ^ 0x3A for b in salt)
+    mac_key = hashlib.pbkdf2_hmac("sha512", enc_key, mac_salt, 2, dklen=32)
+    digest = hmac.new(mac_key, bytes(page1[16:CIPHER_PAGE_SIZE - 64]), hashlib.sha512)
+    digest.update(struct.pack("<I", 1))
+    return hmac.compare_digest(digest.digest(),
+                               bytes(page1[CIPHER_PAGE_SIZE - 64:CIPHER_PAGE_SIZE]))
+
+
+def verify_master_key(master: bytes, db_path: str) -> bool:
+    """校验主密钥能否解开指定数据库（只读第 1 页，不打开 SQLCipher）。"""
+    try:
+        with open(db_path, "rb") as f:
+            page1 = f.read(CIPHER_PAGE_SIZE)
+    except OSError:
+        return False
+    return verify_master_page(master, page1)
 
 
 def _connect_apply_key(conn, path, master, readonly):
