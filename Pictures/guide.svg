@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title>从本机记录到可检索的归档</title>
+<rect x="0" y="0" width="1200" height="340" rx="18" fill="#f3f7fa" stroke="none"/>
+<rect x="0" y="0" width="1200" height="88" rx="17" fill="#163046" stroke="none"/>
+<rect x="0" y="63" width="1200" height="25" rx="0" fill="#163046" stroke="none"/>
+<rect x="30" y="20" width="54" height="48" rx="10" fill="#89e8ca" stroke="none"/>
+<text x="57" y="53" fill="#163046" font-size="25" font-weight="700" text-anchor="middle">W</text>
+<text x="104" y="55" fill="#fff" font-size="30" font-weight="700" text-anchor="start">从本机记录到可检索的归档</text>
+<text x="1165" y="53" fill="#d4e5f2" font-size="19" font-weight="500" text-anchor="end">Windows x64   /   8.5.0</text>
+<rect x="29" y="117" width="302" height="193" rx="12" fill="#fff" stroke="#d7e1e8"/>
+<rect x="54" y="141" width="57" height="53" rx="12" fill="#daf6ee" stroke="none"/>
+<path d="M82 151v24 m-10 -10 10 10 10 -10 M66 176 v7 h32 v-7" fill="none" stroke="#00766a" stroke-linecap="round" stroke-width="4"/>
+<text x="126" y="175" fill="#00766a" font-size="25" font-weight="700" text-anchor="start">导出工具</text>
+<text x="53" y="239" fill="#163046" font-size="21" font-weight="400" text-anchor="start">选择账号、会话和日期</text>
+<text x="53" y="277" fill="#516979" font-size="20" font-weight="400" text-anchor="start">聊天记录  /  朋友圈</text>
+<path d="M343 212 H388 l-10 -10 M388 212 l-10 10" fill="none" stroke="#00766a" stroke-linecap="round" stroke-width="3"/>
+<rect x="403" y="117" width="302" height="193" rx="12" fill="#fff" stroke="#d7e1e8"/>
+<rect x="428" y="141" width="57" height="53" rx="12" fill="#fff0d9" stroke="none"/>
+<path d="M439 180 v-25 h13 l5 5 h17 v20 Z" fill="none" stroke="#9d5015" stroke-linecap="round" stroke-width="3"/>
+<text x="500" y="175" fill="#9d5015" font-size="25" font-weight="700" text-anchor="start">归档文件夹</text>
+<text x="427" y="239" fill="#163046" font-size="21" font-weight="400" text-anchor="start">网页、索引和媒体文件</text>
+<text x="427" y="277" fill="#516979" font-size="20" font-weight="400" text-anchor="start">移动时保留完整目录</text>
+<path d="M717 212 h31 v-52 h34 l-10 -10 M782 160 l-10 10 M748 212 v52 h34 l-10 -10 M782 264 l-10 10" fill="none" stroke="#285bb4" stroke-linecap="round" stroke-width="3"/>
+<rect x="796" y="117" width="376" height="89" rx="12" fill="#e8f0ff" stroke="none"/>
+<text x="818" y="153" fill="#285bb4" font-size="23" font-weight="700" text-anchor="start">浏览器</text>
+<text x="818" y="186" fill="#163046" font-size="20" font-weight="400" text-anchor="start">打开 index.html 查看原文</text>
+<rect x="796" y="221" width="376" height="89" rx="12" fill="#e8f0ff" stroke="none"/>
+<text x="818" y="257" fill="#285bb4" font-size="23" font-weight="700" text-anchor="start">分析工具</text>
+<text x="818" y="290" fill="#163046" font-size="20" font-weight="400" text-anchor="start">筛选记录、统计互动、导出 CSV</text>
+</svg>

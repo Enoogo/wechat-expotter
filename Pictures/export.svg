@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="625" viewBox="0 0 1200 625" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title>选中一个会话，试导出一周（虚拟数据示意）</title>
+<rect x="0" y="0" width="1200" height="625" rx="18" fill="#f3f7fa" stroke="none"/>
+<rect x="0" y="0" width="1200" height="88" rx="17" fill="#163046" stroke="none"/>
+<rect x="0" y="63" width="1200" height="25" rx="0" fill="#163046" stroke="none"/>
+<rect x="30" y="20" width="54" height="48" rx="10" fill="#89e8ca" stroke="none"/>
+<text x="57" y="53" fill="#163046" font-size="25" font-weight="700" text-anchor="middle">01</text>
+<text x="104" y="55" fill="#fff" font-size="30" font-weight="700" text-anchor="start">选中一个会话，试导出一周</text>
+<text x="1165" y="53" fill="#d4e5f2" font-size="19" font-weight="500" text-anchor="end">WeChatExpotter   /   虚拟数据</text>
+<text x="78" y="125" fill="#00766a" font-size="20" font-weight="700" text-anchor="middle">聊天记录</text>
+<rect x="32" y="136" width="92" height="4" rx="2" fill="#00766a" stroke="none"/>
+<text x="187" y="125" fill="#516979" font-size="20" font-weight="400" text-anchor="middle">朋友圈</text>
+<text x="286" y="125" fill="#516979" font-size="20" font-weight="400" text-anchor="middle">防撤回</text>
+<text x="375" y="125" fill="#516979" font-size="20" font-weight="400" text-anchor="middle">设置</text>
+<text x="474" y="125" fill="#516979" font-size="20" font-weight="400" text-anchor="middle">使用说明</text>
+<text x="32" y="185" fill="#163046" font-size="21" font-weight="400" text-anchor="start">数据目录</text>
+<rect x="132" y="157" width="410" height="42" rx="6" fill="#fff" stroke="#d7e1e8"/>
+<text x="146" y="185" fill="#163046" font-size="20" font-weight="400" text-anchor="start">D:\WeChat\xwechat_files</text>
+<rect x="552" y="157" width="78" height="42" rx="7" fill="#fff" stroke="#d7e1e8"/>
+<text x="591" y="185" fill="#163046" font-size="19" font-weight="600" text-anchor="middle">浏览</text>
+<text x="690" y="185" fill="#163046" font-size="21" font-weight="400" text-anchor="start">账号</text>
+<rect x="749" y="157" width="183" height="42" rx="6" fill="#fff" stroke="#d7e1e8"/>
+<text x="763" y="185" fill="#163046" font-size="20" font-weight="400" text-anchor="start">wxid_demo</text>
+<rect x="944" y="157" width="226" height="42" rx="7" fill="#fff" stroke="#d7e1e8"/>
+<text x="1057" y="185" fill="#163046" font-size="19" font-weight="600" text-anchor="middle">扫描账号 / 刷新会话</text>
+<rect x="28" y="218" width="550" height="311" rx="12" fill="#fff" stroke="#d7e1e8"/>
+<rect x="594" y="218" width="578" height="311" rx="12" fill="#fff" stroke="#d7e1e8"/>
+<text x="48" y="267" fill="#163046" font-size="21" font-weight="400" text-anchor="start">搜索会话</text>
+<rect x="150" y="239" width="174" height="42" rx="6" fill="#fff" stroke="#d7e1e8"/>
+<text x="164" y="267" fill="#163046" font-size="20" font-weight="400" text-anchor="start"></text>
+<rect x="338" y="239" width="220" height="42" rx="7" fill="#fff" stroke="#d7e1e8"/>
+<text x="448" y="267" fill="#163046" font-size="19" font-weight="600" text-anchor="middle">将当前选择设为默认</text>
+<rect x="48" y="300" width="510" height="44" rx="0" fill="#e8eef3" stroke="none"/>
+<text x="62" y="329" fill="#516979" font-size="19" font-weight="600" text-anchor="start">会话</text>
+<text x="241" y="329" fill="#516979" font-size="19" font-weight="600" text-anchor="start">类型</text>
+<text x="330" y="329" fill="#516979" font-size="19" font-weight="600" text-anchor="start">条数</text>
+<text x="418" y="329" fill="#516979" font-size="19" font-weight="600" text-anchor="start">最后消息</text>
+<rect x="48" y="344" width="510" height="44" rx="0" fill="#daf6ee" stroke="none"/>
+<text x="62" y="373" fill="#00766a" font-size="19" font-weight="600" text-anchor="start">周末徒步队</text>
+<text x="241" y="373" fill="#00766a" font-size="19" font-weight="600" text-anchor="start">群聊</text>
+<text x="330" y="373" fill="#00766a" font-size="19" font-weight="600" text-anchor="start">128</text>
+<text x="418" y="373" fill="#00766a" font-size="19" font-weight="600" text-anchor="start">05-17 18:23</text>
+<rect x="48" y="388" width="510" height="44" rx="0" fill="#f6f9fb" stroke="none"/>
+<text x="62" y="417" fill="#163046" font-size="19" font-weight="400" text-anchor="start">林夏</text>
+<text x="241" y="417" fill="#163046" font-size="19" font-weight="400" text-anchor="start">单聊</text>
+<text x="330" y="417" fill="#163046" font-size="19" font-weight="400" text-anchor="start">52</text>
+<text x="418" y="417" fill="#163046" font-size="19" font-weight="400" text-anchor="start">05-16 12:20</text>
+<rect x="48" y="432" width="510" height="44" rx="0" fill="#fff" stroke="none"/>
+<text x="62" y="461" fill="#163046" font-size="19" font-weight="400" text-anchor="start">读书小组</text>
+<text x="241" y="461" fill="#163046" font-size="19" font-weight="400" text-anchor="start">群聊</text>
+<text x="330" y="461" fill="#163046" font-size="19" font-weight="400" text-anchor="start">316</text>
+<text x="418" y="461" fill="#163046" font-size="19" font-weight="400" text-anchor="start">05-14 19:32</text>
+<text x="50" y="508" fill="#9d5015" font-size="19" font-weight="600" text-anchor="start">未选中任何会话时，程序会询问是否导出全部。</text>
+<text x="615" y="267" fill="#163046" font-size="21" font-weight="400" text-anchor="start">时间范围</text>
+<rect x="725" y="239" width="193" height="42" rx="6" fill="#fff" stroke="#d7e1e8"/>
+<text x="739" y="267" fill="#163046" font-size="20" font-weight="400" text-anchor="start">2026-05-11</text>
+<text x="941" y="267" fill="#516979" font-size="19" font-weight="400" text-anchor="middle">至</text>
+<rect x="965" y="239" width="186" height="42" rx="6" fill="#fff" stroke="#d7e1e8"/>
+<text x="979" y="267" fill="#163046" font-size="20" font-weight="400" text-anchor="start">2026-05-17</text>
+<rect x="616" y="304" width="20" height="20" rx="4" fill="#00766a" stroke="#00766a"/>
+<path d="M620 314 l4 4 8 -9" fill="none" stroke="white" stroke-width="2.7"/><text x="646" y="321" fill="#163046" font-size="20" font-weight="400" text-anchor="start">图片</text>
+<rect x="721" y="304" width="20" height="20" rx="4" fill="#00766a" stroke="#00766a"/>
+<path d="M725 314 l4 4 8 -9" fill="none" stroke="white" stroke-width="2.7"/><text x="751" y="321" fill="#163046" font-size="20" font-weight="400" text-anchor="start">视频</text>
+<rect x="827" y="304" width="20" height="20" rx="4" fill="#00766a" stroke="#00766a"/>
+<path d="M831 314 l4 4 8 -9" fill="none" stroke="white" stroke-width="2.7"/><text x="857" y="321" fill="#163046" font-size="20" font-weight="400" text-anchor="start">文件</text>
+<rect x="932" y="304" width="20" height="20" rx="4" fill="#fff" stroke="#516979"/>
+<text x="962" y="321" fill="#163046" font-size="20" font-weight="400" text-anchor="start">头像</text>
+<rect x="1037" y="304" width="20" height="20" rx="4" fill="#00766a" stroke="#00766a"/>
+<path d="M1041 314 l4 4 8 -9" fill="none" stroke="white" stroke-width="2.7"/><text x="1067" y="321" fill="#163046" font-size="20" font-weight="400" text-anchor="start">表情包</text>
+<text x="615" y="382" fill="#163046" font-size="21" font-weight="400" text-anchor="start">网页格式</text>
+<rect x="725" y="354" width="426" height="42" rx="6" fill="#fff" stroke="#d7e1e8"/>
+<text x="739" y="382" fill="#163046" font-size="20" font-weight="400" text-anchor="start">连贯连续（推荐）</text>
+<text x="615" y="442" fill="#163046" font-size="21" font-weight="400" text-anchor="start">输出目录</text>
+<rect x="725" y="414" width="426" height="42" rx="6" fill="#fff" stroke="#d7e1e8"/>
+<text x="739" y="442" fill="#163046" font-size="20" font-weight="400" text-anchor="start">D:\Archive\May</text>
+<rect x="990" y="471" width="161" height="42" rx="7" fill="#00766a" stroke="#00766a"/>
+<text x="1070.5" y="499" fill="#fff" font-size="19" font-weight="600" text-anchor="middle">开始导出</text>
+<rect x="886" y="471" width="90" height="42" rx="7" fill="#fff" stroke="#d7e1e8"/>
+<text x="931" y="499" fill="#163046" font-size="19" font-weight="600" text-anchor="middle">取消</text>
+<rect x="28" y="551" width="1144" height="50" rx="9" fill="#daf6ee" stroke="none"/>
+<text x="49" y="584" fill="#00766a" font-size="21" font-weight="600" text-anchor="start">浅绿色行是选中的会话。只想导出聊天时，先到「朋友圈」取消勾选随聊天一起导出的选项。</text>
+</svg>

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="575" viewBox="0 0 1200 575" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title>在离线网页中找回集合地点（虚拟数据示意）</title>
+<rect x="0" y="0" width="1200" height="575" rx="18" fill="#f3f7fa" stroke="none"/>
+<rect x="0" y="0" width="1200" height="88" rx="17" fill="#163046" stroke="none"/>
+<rect x="0" y="63" width="1200" height="25" rx="0" fill="#163046" stroke="none"/>
+<rect x="30" y="20" width="54" height="48" rx="10" fill="#89e8ca" stroke="none"/>
+<text x="57" y="53" fill="#163046" font-size="25" font-weight="700" text-anchor="middle">03</text>
+<text x="104" y="55" fill="#fff" font-size="30" font-weight="700" text-anchor="start">在离线网页中找回集合地点</text>
+<text x="1165" y="53" fill="#d4e5f2" font-size="19" font-weight="500" text-anchor="end">index.html   /   虚拟数据</text>
+<rect x="28" y="111" width="1144" height="366" rx="12" fill="#fff" stroke="#d7e1e8"/>
+<text x="56" y="164" fill="#163046" font-size="25" font-weight="700" text-anchor="start">周末徒步队</text>
+<rect x="255" y="134" width="248" height="42" rx="6" fill="#fff" stroke="#d7e1e8"/>
+<text x="269" y="162" fill="#163046" font-size="20" font-weight="400" text-anchor="start">集合</text>
+<rect x="514" y="134" width="86" height="42" rx="7" fill="#00766a" stroke="#00766a"/>
+<text x="557" y="162" fill="#fff" font-size="19" font-weight="600" text-anchor="middle">搜索</text>
+<rect x="676" y="134" width="310" height="42" rx="6" fill="#fff" stroke="#d7e1e8"/>
+<text x="690" y="162" fill="#163046" font-size="20" font-weight="400" text-anchor="start">2026-05-16   09:00</text>
+<rect x="998" y="134" width="143" height="42" rx="7" fill="#fff" stroke="#d7e1e8"/>
+<text x="1069.5" y="162" fill="#163046" font-size="19" font-weight="600" text-anchor="middle">跳转</text>
+<path d="M29 196 H1171" fill="none" stroke="#d7e1e8" stroke-linecap="round" stroke-width="1"/>
+<text x="407" y="232" fill="#516979" font-size="18" font-weight="400" text-anchor="middle">2026 年 5 月 16 日   ·   星期六</text>
+<rect x="56" y="257" width="52" height="52" rx="14" fill="#396884" stroke="none"/>
+<text x="82" y="292" fill="#fff" font-size="24" font-weight="700" text-anchor="middle">夏</text>
+<text x="127" y="269" fill="#516979" font-size="17" font-weight="400" text-anchor="start">林夏    09:00</text>
+<rect x="127" y="282" width="388" height="54" rx="10" fill="#f3f7fa" stroke="none"/>
+<text x="145" y="317" fill="#163046" font-size="23" font-weight="400" text-anchor="start">明天在北门集合，九点出发。</text>
+<rect x="702" y="364" width="52" height="52" rx="14" fill="#00766a" stroke="none"/>
+<text x="728" y="399" fill="#fff" font-size="24" font-weight="700" text-anchor="middle">我</text>
+<text x="678" y="376" fill="#516979" font-size="17" font-weight="400" text-anchor="end">09:02</text>
+<rect x="307" y="389" width="372" height="54" rx="10" fill="#b9f2b1" stroke="none"/>
+<text x="327" y="424" fill="#163046" font-size="23" font-weight="400" text-anchor="start">收到，北门集合。我带地图。</text>
+<rect x="787" y="218" width="359" height="233" rx="10" fill="#f3f7fa" stroke="none"/>
+<text x="810" y="255" fill="#00766a" font-size="21" font-weight="700" text-anchor="start">搜索结果</text>
+<rect x="802" y="270" width="328" height="73" rx="7" fill="#daf6ee" stroke="none"/>
+<text x="817" y="296" fill="#516979" font-size="17" font-weight="400" text-anchor="start">09:00    林夏</text>
+<text x="817" y="326" fill="#163046" font-size="20" font-weight="400" text-anchor="start">明天在北门集合，九点出发。</text>
+<rect x="802" y="354" width="328" height="73" rx="7" fill="#fff" stroke="none"/>
+<text x="817" y="380" fill="#516979" font-size="17" font-weight="400" text-anchor="start">09:02    我</text>
+<text x="817" y="410" fill="#163046" font-size="20" font-weight="400" text-anchor="start">收到，北门集合。我带地图。</text>
+<rect x="28" y="501" width="1144" height="50" rx="9" fill="#daf6ee" stroke="none"/>
+<text x="49" y="534" fill="#00766a" font-size="21" font-weight="600" text-anchor="start">点击搜索结果查看消息前后的对话。复制归档时，记得带上同目录的脚本、日期数据和媒体文件。</text>
+</svg>

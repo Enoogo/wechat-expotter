@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title>把聊天和朋友圈放在同一条时间线上（虚拟数据示意）</title>
+<rect x="0" y="0" width="1200" height="520" rx="18" fill="#f3f7fa" stroke="none"/>
+<rect x="0" y="0" width="1200" height="88" rx="17" fill="#163046" stroke="none"/>
+<rect x="0" y="63" width="1200" height="25" rx="0" fill="#163046" stroke="none"/>
+<rect x="30" y="20" width="54" height="48" rx="10" fill="#aaccff" stroke="none"/>
+<text x="57" y="53" fill="#163046" font-size="25" font-weight="700" text-anchor="middle">07</text>
+<text x="104" y="55" fill="#fff" font-size="30" font-weight="700" text-anchor="start">把聊天和朋友圈放在同一条时间线上</text>
+<text x="1165" y="53" fill="#d4e5f2" font-size="19" font-weight="500" text-anchor="end">AnalysisTool   /   虚拟数据</text>
+<text x="80" y="129" fill="#516979" font-size="20" font-weight="400" text-anchor="middle">聊天记录</text>
+<text x="189" y="129" fill="#516979" font-size="20" font-weight="400" text-anchor="middle">朋友圈</text>
+<text x="278" y="129" fill="#285bb4" font-size="20" font-weight="700" text-anchor="middle">活跃</text>
+<rect x="252" y="140" width="52" height="4" rx="2" fill="#285bb4" stroke="none"/>
+<text x="357" y="129" fill="#516979" font-size="20" font-weight="400" text-anchor="middle">设置</text>
+<rect x="28" y="162" width="394" height="264" rx="12" fill="#fff" stroke="#d7e1e8"/>
+<rect x="438" y="162" width="734" height="264" rx="12" fill="#fff" stroke="#d7e1e8"/>
+<text x="48" y="205" fill="#163046" font-size="22" font-weight="700" text-anchor="start">联系人</text>
+<text x="460" y="205" fill="#163046" font-size="22" font-weight="700" text-anchor="start">最近活动</text>
+<rect x="46" y="226" width="357" height="46" rx="0" fill="#e8eef3" stroke="none"/>
+<text x="55" y="256" fill="#516979" font-size="19" font-weight="600" text-anchor="start">联系人</text>
+<text x="163" y="256" fill="#516979" font-size="19" font-weight="600" text-anchor="start">聊天记录</text>
+<text x="291" y="256" fill="#516979" font-size="19" font-weight="600" text-anchor="start">朋友圈记录</text>
+<rect x="46" y="272" width="357" height="46" rx="0" fill="#e8f0ff" stroke="none"/>
+<text x="55" y="302" fill="#285bb4" font-size="19" font-weight="600" text-anchor="start">林夏</text>
+<text x="163" y="302" fill="#285bb4" font-size="19" font-weight="600" text-anchor="start">46</text>
+<text x="291" y="302" fill="#285bb4" font-size="19" font-weight="600" text-anchor="start">3</text>
+<rect x="46" y="318" width="357" height="46" rx="0" fill="#f6f9fb" stroke="none"/>
+<text x="55" y="348" fill="#163046" font-size="19" font-weight="400" text-anchor="start">阿川</text>
+<text x="163" y="348" fill="#163046" font-size="19" font-weight="400" text-anchor="start">38</text>
+<text x="291" y="348" fill="#163046" font-size="19" font-weight="400" text-anchor="start">4</text>
+<rect x="46" y="364" width="357" height="46" rx="0" fill="#fff" stroke="none"/>
+<text x="55" y="394" fill="#163046" font-size="19" font-weight="400" text-anchor="start">我</text>
+<text x="163" y="394" fill="#163046" font-size="19" font-weight="400" text-anchor="start">44</text>
+<text x="291" y="394" fill="#163046" font-size="19" font-weight="400" text-anchor="start">2</text>
+<rect x="458" y="226" width="694" height="46" rx="0" fill="#e8eef3" stroke="none"/>
+<text x="468" y="256" fill="#516979" font-size="19" font-weight="600" text-anchor="start">时间</text>
+<text x="616" y="256" fill="#516979" font-size="19" font-weight="600" text-anchor="start">行为</text>
+<text x="750" y="256" fill="#516979" font-size="19" font-weight="600" text-anchor="start">会话或动态作者</text>
+<text x="920" y="256" fill="#516979" font-size="19" font-weight="600" text-anchor="start">内容</text>
+<rect x="458" y="272" width="694" height="46" rx="0" fill="#fff" stroke="none"/>
+<text x="468" y="302" fill="#163046" font-size="19" font-weight="400" text-anchor="start">05-17 18:25</text>
+<text x="616" y="302" fill="#163046" font-size="19" font-weight="400" text-anchor="start">评论</text>
+<text x="750" y="302" fill="#163046" font-size="19" font-weight="400" text-anchor="start">阿川</text>
+<text x="920" y="302" fill="#163046" font-size="19" font-weight="400" text-anchor="start">下次再走南线！</text>
+<rect x="458" y="318" width="694" height="46" rx="0" fill="#f6f9fb" stroke="none"/>
+<text x="468" y="348" fill="#163046" font-size="19" font-weight="400" text-anchor="start">05-17 18:10</text>
+<text x="616" y="348" fill="#163046" font-size="19" font-weight="400" text-anchor="start">发布朋友圈</text>
+<text x="750" y="348" fill="#163046" font-size="19" font-weight="400" text-anchor="start">林夏</text>
+<text x="920" y="348" fill="#163046" font-size="19" font-weight="400" text-anchor="start">山顶的风真大。</text>
+<rect x="458" y="364" width="694" height="46" rx="0" fill="#fff" stroke="none"/>
+<text x="468" y="394" fill="#163046" font-size="19" font-weight="400" text-anchor="start">05-16 09:08</text>
+<text x="616" y="394" fill="#163046" font-size="19" font-weight="400" text-anchor="start">文本</text>
+<text x="750" y="394" fill="#163046" font-size="19" font-weight="400" text-anchor="start">周末徒步队</text>
+<text x="920" y="394" fill="#163046" font-size="19" font-weight="400" text-anchor="start">记得带水。</text>
+<rect x="28" y="446" width="1144" height="50" rx="9" fill="#e8f0ff" stroke="none"/>
+<text x="49" y="479" fill="#285bb4" font-size="21" font-weight="600" text-anchor="start">选中林夏后，右侧按时间倒序列出她的行为。这里的时间来自已加载的记录，无法反映在线状态。</text>
+</svg>
