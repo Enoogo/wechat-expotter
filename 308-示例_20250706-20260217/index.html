@@ -1,0 +1,2751 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>308🐒 · 聊天记录</title><style>
+:root{
+  --bg:#FBFBFB; --bubble-self:#B9F2B1; --bubble-other:#F0F0F2;
+  --line:#E9E9E9; --fg:#1A1A1A; --dim:#9A9A9A; --link:#576B95; --warn:#C87F1A;
+  --maxw:880px; --bubble-max:68%; --bubble-px:598px; --radius:12px;
+  --hl:#EDF7E8; --hb-unopened:#FA9D3B; --hb-opened:#FDCE9D;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+/* 关掉浏览器的 scroll anchoring：往上插入旧消息时我们自己补偿滚动位置，
+   两边同时调整会让跳转目标“跳过去又跑偏”。 */
+html,body{overflow-anchor:none}
+img,a{-webkit-user-drag:none}
+body{background:var(--bg);color:var(--fg);
+ font:15px/1.55 -apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+ -webkit-font-smoothing:antialiased}
+a{color:var(--link);text-decoration:none}
+header{position:sticky;top:0;z-index:9;background:rgba(251,251,251,.97);
+ border-bottom:1px solid var(--line);padding:10px 18px 12px}
+.hrow{display:flex;align-items:center;gap:10px;min-width:0}
+.htitle{min-width:0;flex:1}
+header h1{margin:0;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header .sub{color:var(--dim);font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gear{flex:0 0 auto;width:32px;height:32px;border-radius:9px;border:1px solid var(--line);
+ background:#fff;color:#666;font-size:17px;line-height:1;cursor:pointer;padding:0}
+.gear:hover{color:#07C160;border-color:#07C160}
+.tools{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap;align-items:center}
+.tools input{flex:1 1 220px;min-width:140px;border:1px solid var(--line);background:#fff;
+ border-radius:16px;padding:7px 14px;font-size:13px;outline:none}
+.tools input:focus{border-color:#07C160}
+/* 搜索框：只要四五个字宽，日期跳转和它同一行；叉在输入框内部最右边 */
+#q{flex:0 0 auto;width:118px;min-width:118px;padding-right:24px;border-radius:14px}
+.qwrap{position:relative;display:inline-flex;align-items:center;flex:0 0 auto}
+.qwrap .qclear{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:22px;
+ height:22px;line-height:20px;border:0;border-radius:50%;background:transparent;color:#9A9A9A;
+ font-size:15px;cursor:pointer;padding:0}
+.qwrap .qclear:hover{background:#F0F0F0;color:#444}
+.tools input[type=date]{flex:0 0 auto;width:140px;border-radius:8px;padding:6px 8px}
+.tools input[type=datetime-local]{flex:0 0 auto;width:186px;border-radius:8px}
+.tools select{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 8px;
+ font-size:13px;max-width:210px;outline:none}
+.btn{display:inline-block;background:#fff;border:1px solid var(--line);color:var(--fg);
+ border-radius:16px;padding:6px 14px;font-size:13px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#07C160;color:#07C160}
+.btn:disabled{color:#BBB;border-color:var(--line);cursor:default}
+.btn.on{border-color:#07C160;color:#07C160;background:#F2FBF5}
+main{max-width:var(--maxw);margin:0 auto;padding:6px 14px 80px}
+/* ---------- 头像 ---------- */
+.ava{width:38px;height:38px;border-radius:5px;flex:0 0 38px;object-fit:cover;background:#DCDCDC;
+ display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:600;
+ overflow:hidden;user-select:none}
+/* ---------- 聊天区 ---------- */
+.day{text-align:center;color:#B2B2B2;font-size:12px;margin:18px 0 10px}
+.row{display:flex;gap:9px;margin:8px 0;align-items:flex-start;scroll-margin-top:120px;
+ transition:background-color .24s ease}
+.row.me{flex-direction:row-reverse}
+/* 跳转高亮：浅色、直接铺满整行，不要圆角 */
+.row.hl{background:var(--hl);border-radius:0}
+.body{max-width:var(--bubble-max);min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.row.me .body{align-items:flex-end}
+.who{font-size:11.5px;color:#A5A5A5;margin:0 3px 3px;max-width:100%;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 群聊里每条消息都带发送人（切换视角时要用），但“自己的”那条不显示名字 */
+.row.me .who{display:none}
+.mt{font-size:11px;color:#B4B4B4;margin:0 3px 3px;white-space:nowrap;font-variant-numeric:tabular-nums}
+body.tm-gap .mt.gh{display:none}
+body.tm-gap .st.gh{display:none}
+.bubble{position:relative;background:var(--bubble-other);
+ border-radius:var(--radius);padding:9px 12px;
+ font-size:15px;line-height:1.5;word-break:break-word;white-space:pre-wrap;
+ max-width:100%}
+.row.me .bubble{background:var(--bubble-self)}
+.bubble a{text-decoration:underline}
+/* 图片不套气泡。长图（例如 720×1606）以前只被 max-height 卡住高度、宽度仍是
+   max-width 的 236px，浏览器会把图片拉伸填满 236×320 的盒子 → 看起来被压扁。
+   这里用 width:auto + height:auto 让浏览器按**原始宽高比**收缩到上限以内，
+   object-fit:contain 再兜一层底（即使哪天又写了固定宽高也不会变形）。 */
+.pic{display:block;width:auto;height:auto;max-width:236px;max-height:320px;
+ object-fit:contain;border-radius:6px;cursor:zoom-in;
+ box-shadow:0 0 0 1px rgba(0,0,0,.05);background:#EEE}
+.video{display:block;max-width:340px;border-radius:6px;background:#000}
+.foot{font-size:12px;color:#B0B0B0;margin-top:4px}
+/* 卡片（链接 / 文件 / 小程序） */
+.card{background:#fff;border-radius:8px;padding:10px 12px;max-width:300px;
+ box-shadow:0 0 0 1px rgba(0,0,0,.035)}
+.card.wide{max-width:420px}
+.card .t{font-size:14px;color:#111;line-height:1.45;max-height:4.4em;overflow:hidden}
+.card .rt{font-size:15px;color:#111;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.card .d{font-size:12.5px;color:#9A9A9A;margin-top:5px;overflow:hidden;
+ display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.card .tag{font-size:11px;color:#B2B2B2;margin-top:7px;border-top:1px solid #F1F1F1;padding-top:6px}
+.card .dl{font-size:12.5px;color:var(--link);margin-top:6px;display:inline-block}
+/* 微信红包卡片：不套气泡，圆角跟气泡同步；背景图半透明铺底，没有图时用橙色 */
+.hb{position:relative;display:block;width:264px;max-width:100%;min-height:78px;
+ border-radius:var(--radius);padding:11px 13px 9px;overflow:hidden;
+ background:var(--hb-unopened,#FA9D3B);color:#fff;
+ box-shadow:0 1px 2px rgba(0,0,0,.10)}
+.hb.open{background:var(--hb-opened,#FDCE9D)}
+.hb .hbbg{position:absolute;inset:0;background-size:cover;background-position:center;
+ opacity:.42;pointer-events:none}
+.hb .hbrow{position:relative;z-index:1;display:flex;align-items:center;gap:9px;
+ min-height:34px}
+.hb .hbi{flex:0 0 auto;font-size:30px;line-height:1}
+.hb .hbt{font-size:14.5px;font-weight:600;line-height:1.35;word-break:break-word;
+ text-shadow:0 1px 2px rgba(0,0,0,.12)}
+.hb .hbf{position:relative;z-index:1;margin-top:8px;font-size:10.5px;opacity:.92;
+ letter-spacing:.5px}
+/* 名片卡片：和红包/转发一样是独立卡片，不套气泡；圆角跟气泡同步 */
+.namecard{display:flex;align-items:center;gap:10px;background:#fff;border-radius:var(--radius);
+ padding:11px 12px;max-width:310px;box-shadow:0 0 0 1px rgba(0,0,0,.04)}
+.namecard .nc-a{flex:0 0 auto;width:42px;height:42px;border-radius:6px;object-fit:cover;
+ background:#DCDCDC;display:flex;align-items:center;justify-content:center;color:#fff;
+ font-size:17px;font-weight:600;overflow:hidden}
+.namecard .nc-main{min-width:0;flex:1}
+.namecard .nc-n{font-size:14.5px;font-weight:600;color:#111;line-height:1.35;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.namecard .nc-m{font-size:11.5px;color:#9A9A9A;margin-top:3px;overflow:hidden;
+ text-overflow:ellipsis;white-space:nowrap}
+.namecard .nc-tag{flex:0 0 auto;font-size:10.5px;color:#B2B2B2}
+/* 引用原文：独立气泡，放在被引用消息气泡的下方；只占一行，圆角跟气泡圆角同步 */
+.quote{display:block;background:rgba(255,255,255,.78);box-shadow:inset 0 0 0 1px rgba(0,0,0,.035);
+ border-radius:var(--radius);padding:6px 10px;margin:5px 0 0;max-width:100%;cursor:pointer;
+ transition:background .15s;line-height:1.55;white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis;word-break:normal}
+.quote:hover{background:#fff}
+.row.me .quote{background:rgba(255,255,255,.58)}
+.row.me .quote:hover{background:rgba(255,255,255,.82)}
+.quote .qw{font-size:11.5px;color:#6E6E6E}
+.quote .qt{font-size:13px;color:#555}
+.quote .qi{display:inline-block;vertical-align:middle;max-height:22px;max-width:58px;
+ border-radius:3px;margin:0 4px;cursor:zoom-in}
+/* 语音（自定义播放器：播放按钮 + 可拖动进度条并排；没有音量条）
+   气泡长度不再跟时长绑定，固定宽度包裹进度条；进度条自己撑满剩余空间。 */
+.voice{display:flex;align-items:center;gap:8px;height:30px;width:220px;max-width:100%;
+ user-select:none;-webkit-user-select:none;-ms-user-select:none;touch-action:none}
+.voice .vplay{flex:0 0 auto;width:26px;height:26px;
+ border-radius:50%;border:0;padding:0;background:rgba(0,0,0,.08);color:#2F2F2F;font-size:12px;
+ line-height:26px;cursor:pointer}
+.voice .vplay:hover{background:rgba(0,0,0,.16)}
+.voice .vtrack{position:relative;flex:1 1 auto;height:16px;min-width:56px;cursor:pointer;
+ display:flex;align-items:center;touch-action:none;user-select:none}
+.voice .vtrack:before{content:"";position:absolute;left:0;right:0;height:5px;border-radius:3px;
+ background:rgba(0,0,0,.13)}
+.voice .vfill{position:absolute;left:0;height:5px;border-radius:3px;width:0;background:#3E3E3E}
+.voice .vknob{position:absolute;width:11px;height:11px;border-radius:50%;background:#2F2F2F;
+ left:0;margin-left:-5px;opacity:.9}
+.voice.drag, .voice.drag .vtrack{cursor:grabbing}
+/* 语音时长移到气泡外面：对方 = 气泡右侧，自己 = 气泡左侧（跟微信一致）。
+   .voiceline 是横排容器，自己的行 row-reverse 让时长跑到气泡前面。 */
+.voiceline{display:flex;align-items:center;gap:6px;max-width:100%}
+.row.me .voiceline{flex-direction:row-reverse}
+.voiceline .bubble{max-width:none}
+.vdur{flex:0 0 auto;font-size:11px;color:#B0B0B0;font-variant-numeric:tabular-nums;
+ white-space:nowrap;user-select:none}
+/* 「回到引用」：点击引用跳走以后，右下角浮出来的返回按钮 */
+.backref{position:fixed;right:18px;bottom:22px;z-index:70;display:none;
+ border:1px solid var(--line);background:#fff;color:#3A3A3A;border-radius:18px;
+ padding:8px 16px;font-size:13px;cursor:pointer;
+ box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.backref:hover{border-color:#07C160;color:#07C160}
+.backref.on{display:block}
+/* 语音转文字（直接显示，不标注；圆角跟气泡同步） */
+.tr{font-size:13px;color:#4A6B8A;background:#EEF5FB;border-radius:var(--radius);padding:6px 9px;
+ margin-top:6px;max-width:100%;white-space:pre-wrap}
+body.hide-tr .tr{display:none}
+/* 表情包 */
+.sticker-wrap{max-width:220px;max-height:220px}
+.sticker-img{display:block;max-width:180px;max-height:180px;border-radius:6px;image-rendering:auto}
+.sticker-fallback{display:none}
+body.no-wechat-emoji .sticker-img{display:none}
+body.no-wechat-emoji .sticker-fallback{display:inline}
+.sticker-missing{font-size:12px;color:#A8A8A8}
+/* 合并转发的聊天记录（折叠，只显示前 5 行） */
+.fwd{background:#fff;border-radius:var(--radius);padding:9px 11px;max-width:330px;cursor:pointer;
+ box-shadow:0 0 0 1px rgba(0,0,0,.035)}
+.fwd:hover{background:#FAFAFA}
+.fwd-t{font-size:13.5px;color:#222;font-weight:600;line-height:1.4;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fwd-lines{margin-top:6px}
+.fwd-li{font-size:12.5px;color:#6E6E6E;line-height:1.45;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis}
+.fwd-li b{font-weight:400;color:#8A8A8A}
+.fwd-more{font-size:11.5px;color:#A0A0A0;margin-top:7px;border-top:1px solid #F1F1F1;padding-top:6px}
+/* 嵌套的转发聊天记录：卡片里再套一个小卡片，只显示标题 + 前 5 行 */
+.fwd-sub{margin-top:6px;padding:6px 8px;border-radius:var(--radius);background:#F7F7F7;
+ box-shadow:0 0 0 1px rgba(0,0,0,.04);cursor:pointer}
+.fwd-sub:hover{background:#F0F0F0}
+.fwd-sub .fwd-t{font-size:12.5px;font-weight:600}
+.fwd-sub .fwd-li{font-size:12px}
+.fwd-sub .fwd-more{margin-top:4px;padding-top:3px;border-top:1px solid #ECECEC}
+/* 系统消息 / 撤回 */
+.sys{text-align:center;color:#A8A8A8;font-size:12.5px;margin:13px 0;padding:0 12px}
+.sys .st{color:#C2C2C2;font-size:11px;margin-right:6px;font-variant-numeric:tabular-nums}
+.sys.orig{color:#B08A5A;margin-top:-6px}
+.sys .syicon{font-size:14px;margin-right:3px;vertical-align:-1px}
+.sys .syslink{font-weight:600}
+.sys .syslink[data-href]{cursor:help;border-bottom:1px dotted currentColor}
+/* 实况图片角标 */
+.livebadge{display:inline-block;font-size:11px;color:#7A5AF8;background:#F1EDFF;border-radius:4px;
+ padding:1px 6px;margin:4px 0 0}
+/* 转发聊天记录里的图片（点开看大图，和正常图片同一套灯箱） */
+.fwd-img{display:inline-block;vertical-align:top;max-width:96px;max-height:96px;border-radius:5px;
+ margin:3px 4px 0 0;cursor:zoom-in;background:#EEE;object-fit:cover}
+.fwd-imiss{display:inline-block;font-size:11.5px;color:#AAA;margin:3px 4px 0 0}
+/* 气泡悬浮菜单（鼠标移到消息上 / 点击消息出现的选项列表） */
+.hovertools{position:fixed;z-index:60;display:none;flex-direction:column;gap:2px;padding:4px;
+ background:#fff;border:1px solid var(--line);border-radius:9px;
+ box-shadow:0 8px 22px rgba(0,0,0,.16);min-width:92px}
+.hovertools.on{display:flex}
+.hovertools.h{flex-direction:row;min-width:0}
+.hovertools button{background:none;border:0;border-radius:6px;padding:4px 9px;font-size:12.5px;
+ color:#444;cursor:pointer;white-space:nowrap;text-align:left}
+.hovertools.h button{text-align:center}
+.hovertools button:hover{background:#F2FBF5;color:#07C160}
+/* 详细信息弹窗里的键值表 */
+.modal .mwin.wide{width:min(680px,94vw)}
+.dtab{width:100%;border-collapse:collapse;font-size:12.5px}
+.dtab th{width:34%;text-align:left;color:#7E7E7E;font-weight:400;padding:5px 8px 5px 0;
+ vertical-align:top;border-bottom:1px dashed #F2F2F2;word-break:break-all}
+.dtab td{color:#2A2A2A;padding:5px 0;border-bottom:1px dashed #F2F2F2;word-break:break-all;
+ white-space:pre-wrap}
+.dtab tr:last-child th,.dtab tr:last-child td{border-bottom:0}
+.dtab td a{color:var(--link)}
+.badge{display:inline-block;font-size:11px;color:var(--warn);background:#FFF6E5;border-radius:3px;
+ padding:1px 6px;margin-left:6px;vertical-align:middle}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#B4B4B4}
+.empty{color:#B2B2B2;text-align:center;margin:40px 0}
+.sentinel{height:1px}
+.loading-tip{text-align:center;color:#B8B8B8;font-size:12px;padding:10px 0}
+footer.tip{text-align:center;color:#C6C6C6;font-size:12px;margin:28px 0 12px}
+/* ---------- 搜索结果：悬浮覆盖层（不占聊天流，不抢输入框焦点） ---------- */
+.results{display:none;position:fixed;left:50%;transform:translateX(-50%);
+ top:var(--results-top,120px);z-index:40;width:min(var(--maxw),calc(100vw - 28px));
+ background:#fff;border:1px solid var(--line);border-radius:10px;
+ box-shadow:0 16px 42px rgba(0,0,0,.18);max-height:min(62vh,560px);overflow:auto}
+.results.on{display:block}
+.results .rh{padding:8px 12px;border-bottom:1px solid var(--line);font-size:12.5px;color:#7A7A7A;
+ display:flex;gap:8px;align-items:center;position:sticky;top:0;background:#fff;z-index:1}
+.results .rh b{color:#3A3A3A}
+.results .ri{padding:8px 12px;border-bottom:1px solid #F4F4F4;cursor:pointer;font-size:13px}
+.results .ri:hover{background:#F6FBF7}
+.results .ri .rm{color:#A6A6A6;font-size:11.5px;margin-bottom:2px;display:flex;gap:8px}
+.results .ri .rtx{color:#333;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;
+ -webkit-box-orient:vertical;word-break:break-word}
+.results .ri em{background:#FFF3B0;font-style:normal}
+.results .ri.on{background:#F0FAF3}
+/* ---------- 大图预览 / 转发记录弹窗 ---------- */
+.lightbox{position:fixed;inset:0;background:rgba(15,23,42,.82);display:none;
+ align-items:center;justify-content:center;z-index:99;cursor:zoom-out;overflow:hidden}
+.lightbox.on{display:flex}
+.lightbox img, .lightbox video{flex-shrink:0}
+.lightbox [hidden]{display:none}
+.lightbox img{max-width:92vw;max-height:92vh;border-radius:6px;
+ box-shadow:0 20px 40px rgba(0,0,0,.45);cursor:zoom-in;user-select:none;
+ -webkit-user-drag:none;touch-action:none;transform-origin:center center;
+ will-change:transform}
+.lightbox video{max-width:92vw;max-height:92vh}
+.lightbox img.zoomed{cursor:grab}
+.lightbox img.dragging{cursor:grabbing}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;z-index:98;
+ align-items:center;justify-content:center;padding:24px}
+.modal.on{display:flex}
+.modal .mwin{background:#fff;border-radius:12px;width:min(560px,94vw);max-height:80vh;
+ display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.35);overflow:hidden}
+.modal .mhead{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.modal .mhead .mt2{flex:1;font-size:14px;font-weight:600;overflow:hidden;
+ text-overflow:ellipsis;white-space:nowrap}
+.modal .mbar{background:none;border:0;font-size:18px;color:#999;cursor:pointer;padding:0 4px}
+.modal .mbody{overflow:auto;padding:10px 14px 16px}
+.modal .mi{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed #F2F2F2;font-size:13.5px}
+.modal .mi:last-child{border-bottom:0}
+.modal .mi .mn{flex:0 0 auto;max-width:36%;color:#7E7E7E;overflow:hidden;
+ text-overflow:ellipsis;white-space:nowrap}
+.modal .mi .mx{flex:1;min-width:0;color:#2A2A2A;white-space:pre-wrap;word-break:break-word}
+.modal .mi .mtime{flex:0 0 auto;color:#B4B4B4;font-size:11px;font-variant-numeric:tabular-nums}
+/* ---------- 设置面板 ---------- */
+.settings{position:fixed;left:14px;top:56px;z-index:100;background:#fff;border:1px solid var(--line);
+ border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.14);padding:14px 16px;width:328px;
+ display:none;max-height:calc(100vh - 74px);overflow:auto}
+.settings.on{display:block}
+.settings h3{margin:0 0 10px;font-size:14px}
+.settings h3.h3b{margin:14px 0 4px;padding-top:10px;border-top:1px solid #F1F1F1}
+.settings .stip2{font-size:11.5px;color:#9A9A9A;line-height:1.5;margin:0 0 4px}
+.settings label{display:flex;align-items:center;gap:8px;font-size:13.5px;margin:9px 0;cursor:pointer}
+.settings label select{flex:1;min-width:0}
+.settings input[type=text]{border:1px solid var(--line);border-radius:7px;padding:4px 7px;
+ font-size:13px;outline:none;font-family:ui-monospace,Consolas,monospace}
+.settings input[type=text]:focus{border-color:#07C160}
+.settings .hexrow{display:flex;align-items:center;gap:6px;margin:7px 0;font-size:12.5px;color:#5A5A5A}
+.settings .hexrow input{width:92px}
+.settings .hexrow i{width:18px;height:18px;border-radius:4px;border:1px solid var(--line);
+ display:inline-block}
+.settings .rng{margin:10px 0 2px}
+.settings .rng .rl{display:flex;justify-content:space-between;font-size:12.5px;color:#5A5A5A;margin-bottom:3px}
+.settings .rng .rv{color:#9A9A9A;font-variant-numeric:tabular-nums}
+.settings .rng input[type=range]{width:100%;accent-color:#07C160}
+.settings select{border:1px solid var(--line);border-radius:7px;padding:4px 6px;font-size:13px;
+ background:#fff;outline:none}
+.settings .sbtns{display:flex;gap:8px;margin-top:12px}
+.settings .sbtns .btn{flex:1;text-align:center;padding:6px 8px}
+.settings .stip{font-size:11.5px;color:#9A9A9A;line-height:1.5;margin-top:10px;
+ border-top:1px solid #F1F1F1;padding-top:8px}
+.settings .close{position:absolute;right:9px;top:7px;border:0;background:none;font-size:16px;
+ color:#999;cursor:pointer}
+@media (max-width:640px){
+  .body{max-width:82%} .pic{max-width:170px} main{padding:4px 8px 60px}
+  header{padding:8px 12px 10px}
+  .tools input[type=datetime-local]{width:150px}
+  .results{width:calc(100vw - 16px)}
+}
+</style></head>
+<body>
+<script>window.WX_DEFAULTS = {"chat": 880, "bubble": 68, "radius": 12, "time": "always", "timefmt": "%H:%M:%S %Y-%m-%d %a", "emoji": true, "transcript": true, "hlayout": "v", "htrigger": "click", "selfc": "#B9F2B1", "otherc": "#F0F0F2", "hlc": "#EDF7E8", "hbuc": "#FA9D3B", "hboc": "#FDCE9D", "sns_like_time": true};</script>
+<header>
+  <div class="hrow">
+    <button class="gear" id="gear" type="button" title="设置">&#9881;</button>
+    <div class="htitle">
+      <h1>308🐒</h1>
+      <div class="sub">群聊 · 45536288550@chatroom · 70 天 · 1178 条
+        · 20250706 ~ 20260217 · 导出时间 2026-12-14 22:35:09</div>
+    </div>
+  </div>
+  <div class="tools">
+    <span class="qwrap"><input id="q" placeholder="搜索…" title="搜索全部聊天记录（空格分隔多个关键词）"><button class="qclear" id="qClear" type="button" title="清空搜索内容和日期范围">&times;</button></span>
+    <input id="qFrom" type="date" title="只搜这个日期之后">
+    <input id="qTo" type="date" title="只搜这个日期之前">
+    <button class="btn" id="qBtn" type="button">搜索</button>
+    <input id="tq" type="datetime-local" title="跳到某天里的某个时间">
+    <button class="btn" id="jump" type="button">跳转</button>
+    <span class="mono" id="hit">共 1178 条</span>
+  </div>
+</header>
+
+<style>.hide-revoked .revoked-row { display: none !important; }</style>
+<div class="settings" id="settingsPanel">
+  <button class="close" id="settingsClose" type="button" title="关闭">&times;</button>
+  <h3>显示设置</h3>
+  <label><input type="checkbox" id="emojiToggle"> 渲染微信表情</label>
+  <label><input type="checkbox" id="transcriptToggle"> 显示语音转文字</label>
+  <label><input type="checkbox" id="revokedToggle"> 显示已撤回的消息</label>
+  <label>发送时间
+    <select id="timeMode">
+      <option value="always">每条都显示</option>
+      <option value="gap">仅间隔超过 5 分钟</option>
+    </select>
+  </label>
+  <label>时间格式
+    <select id="timeFmt">
+      <option value="%H:%M:%S %Y-%m-%d %a">23:57:34 2026-07-08 Wed</option>
+      <option value="%H:%M:%S %Y-%m-%d">12:44:57 2026-05-28</option>
+      <option value="%Y-%m-%d %H:%M:%S">2026-05-28 12:44:57</option>
+      <option value="%m-%d %H:%M">05-28 12:44</option>
+      <option value="%H:%M">12:44</option>
+      <option value="__custom__">自定义编码…</option>
+    </select>
+  </label>
+  <label id="timeFmtRow" style="display:none">自定义编码
+    <input type="text" id="timeFmtCustom" placeholder="%H:%M:%S %Y-%m-%d %a"
+           title="strftime 编码：%Y 年 %m 月 %d 日 %H 时 %M 分 %S 秒 %a 星期…">
+  </label>
+  <div class="rng">
+    <div class="rl"><span>聊天区域宽度</span><span class="rv" id="vChat"></span></div>
+    <input type="range" id="chatWidth" min="520" max="1500" step="10">
+  </div>
+  <div class="rng">
+    <div class="rl"><span>气泡最大宽度</span><span class="rv" id="vBubble"></span></div>
+    <input type="range" id="bubbleWidth" min="28" max="92" step="1">
+  </div>
+  <div class="rng">
+    <div class="rl"><span>气泡圆角</span><span class="rv" id="vRadius"></span></div>
+    <input type="range" id="radius" min="0" max="26" step="1">
+  </div>
+  <h3 class="h3b">颜色</h3>
+  <div class="hexrow"><i id="swSelf"></i><span>自己的气泡</span>
+    <input type="text" id="colorSelf" placeholder="#B9F2B1" maxlength="7"></div>
+  <div class="hexrow"><i id="swOther"></i><span>对方的气泡</span>
+    <input type="text" id="colorOther" placeholder="#F0F0F2" maxlength="7"></div>
+  <div class="hexrow"><i id="swHl"></i><span>跳转闪烁底色</span>
+    <input type="text" id="colorHl" placeholder="#EDF7E8" maxlength="7"></div>
+  <div class="hexrow"><i id="swHbu"></i><span>红包（未开封）</span>
+    <input type="text" id="colorHbu" placeholder="#FA9D3B" maxlength="7"></div>
+  <div class="hexrow"><i id="swHbo"></i><span>红包（已开封）</span>
+    <input type="text" id="colorHbo" placeholder="#FDCE9D" maxlength="7"></div>
+  <h3 class="h3b">气泡悬浮菜单</h3>
+  <div class="stip2">勾选的选项会出现在消息气泡旁边的列表里（以后会增加更多）。</div>
+  <label><input type="checkbox" data-act="quote" id="hoverQuote"> 被引（谁引用了这条消息）</label>
+  <label><input type="checkbox" data-act="detail" id="hoverDetail"> 详细信息（这条消息的原始导出信息）</label>
+  <label>排列方式
+    <select id="hoverLayout">
+      <option value="v">竖着排列</option>
+      <option value="h">横着排列</option>
+    </select>
+  </label>
+  <label>显示方式
+    <select id="hoverTrigger">
+      <option value="hover">鼠标移上去就显示</option>
+      <option value="click">点击气泡才显示</option>
+    </select>
+  </label>
+  <h3 class="h3b">视角</h3>
+  <label id="viewAsRow" style="display:none">以谁的视角查看
+    <select id="viewAs"></select>
+  </label>
+  <div class="stip2">切换视角后，这个人的消息显示在右侧（绿色气泡），其他人的显示在左侧；
+  单聊就是和对方对调，群聊可以选任何成员。头像、气泡颜色、左右位置都会跟着换。</div>
+  <div class="sbtns">
+    <button class="btn" id="saveDefault" type="button" title="把这套样式存成以后打开这个聊天记录时的默认值">设为默认值</button>
+    <button class="btn" id="resetDefault" type="button">恢复导出默认</button>
+  </div>
+  <div class="stip">这里的改动只影响当前窗口；点「设为默认值」后，下次打开这些聊天记录还是这套样式
+  （存在浏览器的 localStorage 里，不上传任何数据）。</div>
+</div>
+
+<button class="backref" id="backref" type="button" title="回到点击引用之前看的位置">回到引用</button>
+<audio id="wxAudio" preload="none" hidden></audio>
+<div class="lightbox" id="lightbox"><img id="lightboxImg" alt=""><video id="lightboxVideo" controls hidden></video></div>
+<div class="modal" id="fwdModal">
+  <div class="mwin">
+    <div class="mhead">
+      <div class="mt2" id="fwdTitle">转发的聊天记录</div>
+      <button class="mbar" id="fwdClose" type="button" title="关闭">&times;</button>
+    </div>
+    <div class="mbody" id="fwdBody"></div>
+  </div>
+</div>
+<div class="modal" id="detailModal">
+  <div class="mwin wide">
+    <div class="mhead">
+      <div class="mt2" id="detailTitle">详细信息</div>
+      <button class="mbar" id="detailClose" type="button" title="关闭">&times;</button>
+    </div>
+    <div class="mbody" id="detailBody"></div>
+  </div>
+</div>
+
+<div class="results" id="results"></div>
+<main><div id="topSentinel" class="sentinel"></div>
+<div id="list"></div><div id="sentinel" class="sentinel"></div></main>
+<script>window.WX_META = {"day": "20250706", "mode": "continuous", "total": 1178, "daydir": "days/", "searchfile": "search.js", "quotesfile": "quotes.js", "username": "45536288550@chatroom", "self": "wxid_bnpy87sebvci32", "members": [{"id": "wxid_bnpy87sebvci32", "name": "我", "self": true, "avatar": "media/avatars/e78f6c3fc62baabd43658c457317f62e.jpg"}, {"id": "wxid_7561225612511", "name": ".", "self": false, "avatar": "media/avatars/73c3f03cc97d6267549e27694801eaf6.jpg"}, {"id": "wxid_l7exege9ht5912", "name": ".", "self": false, "avatar": "media/avatars/99df21be64fe50cf619cb6362025d924.jpg"}, {"id": "45536288550@chatroom", "name": "308🐒", "self": false, "avatar": "media/avatars/0a95be56bb7ac59b4b5a5fb689af8354.jpg"}, {"id": "wxid_7dutevr13ctn22", "name": "Antonio", "self": false, "avatar": "media/avatars/bbe012087d5cb3e212d98fac6e6c7926.jpg"}, {"id": "wxid_xr7bwtdx0f7222", "name": "II", "self": false, "avatar": "media/avatars/77ab9e7f8cd64931c5ace216d9de570d.png"}, {"id": "wxid_cdgj6rcole2i22", "name": "LING", "self": false, "avatar": "media/avatars/d3848b47346af567a49ed48f26c9de8f.png"}, {"id": "wxid_bktkuco7nb9h22", "name": "Mystery boy", "self": false, "avatar": "media/avatars/439b3cf56f80e86c50ee5e3945c43226.jpg"}, {"id": "wxid_82bntvlij19k22", "name": "Rob 💬", "self": false, "avatar": "media/avatars/a08692739060997d6c9d8614575daef3.jpg"}, {"id": "wxid_h753itx6if0322", "name": "Tsuki", "self": false, "avatar": "media/avatars/bce7d62010b6f76e004b138fb5ff09e7.jpg"}, {"id": "wxid_v5k3f3fit3h512", "name": "ZYC.🐠", "self": false, "avatar": "media/avatars/20eb36741ce579c394438b7f82c24db2.jpg"}, {"id": "wxid_z7lbyzjh4nt322", "name": "enchanter", "self": false, "avatar": "media/avatars/dec79d9468333d5588d6902bfe172135.jpg"}, {"id": "wxid_yewx25uix8q922", "name": "liy", "self": false, "avatar": "media/avatars/b59d27dd4bcc09ea51d8c9ff303db733.jpg"}, {"id": "wxid_pk38n2x63r5j12", "name": "sc.ileN e", "self": false, "avatar": "media/avatars/1b4449293c747d24f4ab943f02886c32.jpg"}, {"id": "wxid_lvagsbcrxko722", "name": "wxid_lvagsbcrxko722", "self": false, "avatar": ""}, {"id": "wxid_5vfxak8ywt1m22", "name": "؁ۡ", "self": false, "avatar": "media/avatars/f1a68d86d770cc0f016af1ae12485752.jpg"}, {"id": "wxid_ahzteyv8775a32", "name": "。", "self": false, "avatar": "media/avatars/4fa810d4b0a8ec7f36a2a2bd5bc1880c.jpg"}, {"id": "wxid_3gdratspul6f22", "name": "ㅤ", "self": false, "avatar": "media/avatars/0346567ee5bbddec10386378a1dfaaaa.jpg"}, {"id": "wxid_k48afsiup7ws22", "name": "一个Tom的自我修养", "self": false, "avatar": "media/avatars/8115ce30f3419933f6c202b03685852f.jpg"}, {"id": "wxid_h74bas1dh78y22", "name": "云空未必空", "self": false, "avatar": "media/avatars/b87accfd421fcda80184e6965b306752.jpg"}, {"id": "wxid_kmtred9h49ya22", "name": "以「」之铭", "self": false, "avatar": "media/avatars/8e666f5515a6fcf59232d7a2aec6b815.jpg"}, {"id": "wxid_rvrjxo44qplp22", "name": "偏翩", "self": false, "avatar": "media/avatars/3bd5f822bc7debd38e47504ed4731e75.jpg"}, {"id": "wxid_zdvsok25vg8o32", "name": "冰淇凌魔王", "self": false, "avatar": "media/avatars/a369bb9cc0f804c50281555ae7aa2291.jpg"}, {"id": "wxid_q1zj5iuux5y722", "name": "口土土艹无", "self": false, "avatar": "media/avatars/b05a245c9e19124281877206305ca47a.jpg"}, {"id": "wxid_khkcchts76xh22", "name": "吕秉臻", "self": false, "avatar": "media/avatars/5f8562584786404c6220de2f366f6c33.jpg"}, {"id": "wxid_tjqb1i4zjg4x22", "name": "宇哲", "self": false, "avatar": "media/avatars/754a5f4f14a7391502084cc986dd2295.jpg"}, {"id": "wxid_1dee7qtwuwq822", "name": "岁月静好", "self": false, "avatar": "media/avatars/f68dc763161eb444121853c50c839ee0.jpg"}, {"id": "wxid_ylviuugpooqz12", "name": "干饭人", "self": false, "avatar": "media/avatars/5dab630f68f1209ca99c96eb3fc95518.png"}, {"id": "wxid_q6petz0yapbz12", "name": "广", "self": false, "avatar": "media/avatars/af4d952311efb9ce303911b3b81ab7fb.png"}, {"id": "wxid_gpebjhlqknd812", "name": "木易丹", "self": false, "avatar": "media/avatars/ef562ddd6ffd2e97d676b50040142d6e.jpg"}, {"id": "wxid_f7qqjl8bqhoh22", "name": "木木上", "self": false, "avatar": "media/avatars/44cf80dba44a51426fad06ef33ccae53.jpg"}, {"id": "wxid_8jmy29yr6tne22", "name": "李一念", "self": false, "avatar": "media/avatars/090f3d7c082f8c5f5688e7dacbec56e6.jpg"}, {"id": "wxid_962sqd2fv9n122", "name": "杰", "self": false, "avatar": "media/avatars/880a2f7abcf8f218d269a7d97e0f1766.jpg"}, {"id": "wxid_q9d3vr3wmhb922", "name": "汤少霆一米八", "self": false, "avatar": "media/avatars/cdb98e29a4b772143fc88d66cb90a4c4.png"}, {"id": "wxid_0rxl7wtj77hv22", "name": "洛疎雨", "self": false, "avatar": "media/avatars/07a00af55a1d60aceb87e07467019fb7.jpg"}, {"id": "wxid_nc3ui1l3hwml12", "name": "淬云", "self": false, "avatar": "media/avatars/b374ce86a023608898a307441afa11dc.jpg"}, {"id": "wxid_8o1ogjafxcwy22", "name": "温周杭", "self": false, "avatar": "media/avatars/21973d3b8fcb80a217578db2f6da6646.jpg"}, {"id": "yier339945", "name": "熙墨", "self": false, "avatar": "media/avatars/3760d4a15dc1bcb0bd53d82f1c489af1.jpg"}, {"id": "wxid_q1iovzdt63gt11", "name": "王林", "self": false, "avatar": "media/avatars/badfc5561ac6a6ead99b4fd78e6c8b9a.jpg"}, {"id": "wxid_m44yw9c18uqf12", "name": "瓜皮被可乐撑到了", "self": false, "avatar": "media/avatars/c9c90069e2326c83982d5ed4d53cdf30.png"}, {"id": "wxid_24izxduol52s22", "name": "碧海潮生", "self": false, "avatar": "media/avatars/f3df04f2a20738022d5ba396f148367b.png"}, {"id": "wxid_ec7hnd6ooosu22", "name": "祝佳旭", "self": false, "avatar": "media/avatars/330ce9b79a1056067d5c8e4e1bb569a3.jpg"}, {"id": "wxid_oq0pvk1ekobj12", "name": "程定邦", "self": false, "avatar": "media/avatars/0c13dad173bc9f1316adb5f3cea6b679.jpg"}, {"id": "wxid_rozyfolf7oi732", "name": "竹官明", "self": false, "avatar": "media/avatars/7569e8e53a154306e4927f83034f6c64.jpg"}, {"id": "wxid_xa7ywa71bf8e12", "name": "繭", "self": false, "avatar": "media/avatars/eecbb90db65a317d1fc003ccfdbe9776.jpg"}, {"id": "wxid_kyhy11vv1nwy22", "name": "肖玮峻", "self": false, "avatar": "media/avatars/736a8588e2b8d8e99c12702fe57d7f1b.jpg"}, {"id": "wxid_p89ebj8jned429", "name": "薄礼", "self": false, "avatar": "media/avatars/185a4f971dd70db244e2be9dd42115f3.jpg"}, {"id": "wxid_wtngronuzp2f12", "name": "蛋蛋蛋蛋", "self": false, "avatar": "media/avatars/773854c559b800a5893892c9f24c7c77.png"}, {"id": "wxid_cnmjrdjigp4n22", "name": "衡白桃", "self": false, "avatar": "media/avatars/1d23ece02bd01bcfccad65e25fa84e25.jpg"}, {"id": "wxid_uuegia11qg9k22", "name": "装忧郁但像菜市场偷猪肉被暴打", "self": false, "avatar": "media/avatars/63ddb7a4023533ca45bac9a8d65b3d0e.jpg"}, {"id": "wxid_hpifh37oaiyu12", "name": "贰", "self": false, "avatar": "media/avatars/2ebc1f314753da16b6a6aca35098629e.png"}, {"id": "wxid_8jq48pgzrs4n12", "name": "赵雨睿", "self": false, "avatar": "media/avatars/ea65869af819f80aeb4549f1cc49b6b5.jpg"}, {"id": "wxid_rkh0wk58fmie12", "name": "鑫鑫向阳的猪哇", "self": false, "avatar": "media/avatars/8eb65b1e5d022bf1785c80bed39146a4.png"}, {"id": "wxid_p8v8f9oxdhad22", "name": "钱宇扬", "self": false, "avatar": "media/avatars/46c776559731cd70895dbf4cf295d1dd.jpg"}, {"id": "wxid_9hwrp2geirlp12", "name": "铮峥", "self": false, "avatar": "media/avatars/e0943d20a20b72b52f2639f831043804.jpg"}, {"id": "wxid_1jzf2t6usvgc22", "name": "陆佰陆拾陆", "self": false, "avatar": "media/avatars/5392f23c7f24acb3f6b814a6eef6dde1.png"}]};</script>
+<script src="days.js"></script>
+<script>
+(function(){
+  var MAP = {"[Smile]": "😄", "[Grimace]": "😬", "[Drool]": "😍", "[Scowl]": "😳", "[CoolGuy]": "😎", "[Sob]": "😭", "[Shy]": "😊", "[Silent]": "🤐", "[Sleep]": "😴", "[Cry]": "😢", "[Awkward]": "😅", "[Angry]": "😡", "[Tongue]": "😜", "[Grin]": "😁", "[Surprise]": "😲", "[Frown]": "😦", "[Ruthless]": "😎", "[Blush]": "😓", "[Scream]": "😫", "[Puke]": "🤢", "[Chuckle]": "🤭", "[Joyful]": "😊", "[Slight]": "🙄", "[Smug]": "😏", "[Hungry]": "😋", "[Drowsy]": "😪", "[Panic]": "😱", "[Sweat]": "😅", "[Laugh]": "😆", "[Commando]": "😌", "[Determined]": "💪", "[Scold]": "🤬", "[Shocked]": "❓", "[Shhh]": "🤫", "[Dizzy]": "😵", "[Tormented]": "🤪", "[Toasted]": "😩", "[Skull]": "💀", "[Hammer]": "🔨", "[Wave]": "👋", "[Speechless]": "😓", "[NosePick]": "😒", "[Clap]": "👏", "[Shame]": "😳", "[Trick]": "😏", "[Bah！L]": "😝", "[Bah！R]": "😝", "[Bah!L]": "😝", "[Bah!R]": "😝", "[Lol]": "😂", "[Wow]": "🤩", "[Rich]": "🤑", "[BrokenHeart]": "💔", "[Broken]": "💔", "[Beer]": "🍺", "[Cake]": "🎂", "[Rose]": "🌹", "[Wilt]": "🥀", "[Lip]": "💋", "[Heart]": "❤️", "[Sun]": "☀️", "[Moon]": "🌙", "[Coffee]": "☕", "[Gift]": "🎁", "[Fireworks]": "🎆", "[Bomb]": "💣", "[Pig]": "🐷", "[Cat]": "🐱", "[Dog]": "🐶", "[Shit]": "💩", "[ThumbsUp]": "👍", "[ThumbsDown]": "👎", "[Fist]": "👊", "[Palm]": "✋", "[OK]": "👌", "[Peace]": "✌️", "[RockOn]": "🤘", "[MoonFace]": "🌝", "[Fight]": "🙏", "[Packet]": "🧧", "[Chick]": "🐤", "[Blessing]": "🧧", "[Bye]": "👋", "[Yeah!]": "✌️", "[Awesome]": "🤩", "[Boring]": "🥱", "[Concerned]": "😟", "[Duh]": "🙄", "[Emm]": "🤔", "[Facepalm]": "🤦", "[LetMeSee]": "🧐", "[Licking]": "😋", "[NoProb]": "👌", "[Party]": "🥳", "[Sigh]": "😮‍💨", "[Smart]": "🤓", "[Smirk]": "😏", "[Sweats]": "😅", "[TearingUp]": "🥲", "[Terror]": "😱", "[Tremble]": "😨", "[Twirl]": "💫", "[Watermelon]": "🍉", "[Waddle]": "💃", "[Whimper]": "🥺", "[Worship]": "🙏", "[Yawn]": "🥱", "[Yummy]": "😋", "[Hug]": "🤗", "[Doge]": "🐶", "[GoForIt]": "💪", "[Onlooker]": "🍉", "[Hurt]": "😣", "[LetDown]": "😞", "[Shake]": "🤝", "[Hey]": "👋", "[Happy]": "😊", "[Shrunken]": "🥺", "[Sly]": "😏", "[Pooh-pooh]": "😒", "[Basketball]": "🏀", "[PingPong]": "🏓", "[Badminton]": "🏸", "[Soccer]": "⚽", "[Tennis]": "🎾", "[Bowling]": "🎳", "[Golf]": "⛳", "[Dice]": "🎲", "[Mahjong]": "🀄", "[Chess]": "♟️", "[Alarm]": "⏰", "[Phone]": "📱", "[Computer]": "💻", "[TV]": "📺", "[Camera]": "📷", "[Video]": "📹", "[Music]": "🎵", "[Headphones]": "🎧", "[Microphone]": "🎤", "[Guitar]": "🎸", "[Piano]": "🎹", "[Drum]": "🥁", "[Trumpet]": "🎺", "[Star]": "⭐", "[Rainbow]": "🌈", "[Cloud]": "☁️", "[Lightning]": "⚡", "[Snow]": "❄️", "[Fire]": "🔥", "[Droplet]": "💧", "[Ocean]": "🌊", "[Mountain]": "⛰️", "[House]": "🏠", "[Car]": "🚗", "[Airplane]": "✈️", "[Rocket]": "🚀", "[Ship]": "🚢", "[Bicycle]": "🚲", "[Train]": "🚂", "[Bus]": "🚌", "[Taxi]": "🚕", "[BirthdayCake]": "🎂", "[Flower]": "🌸", "[FourLeafClover]": "🍀", "[MapleLeaf]": "🍁", "[ChristmasTree]": "🎄", "[Snowman]": "☃️", "[Balloon]": "🎈", "[Firecracker]": "🧨", "[Wine]": "🍷", "[Rice]": "🍚", "[Noodle]": "🍜", "[IceCream]": "🍦", "[Dumpling]": "🥟", "[Candy]": "🍬", "[Cleaver]": "🔪", "[微笑]": "😄", "[撇嘴]": "😬", "[色]": "😍", "[发呆]": "😳", "[得意]": "😎", "[流泪]": "😭", "[害羞]": "😊", "[闭嘴]": "🤐", "[睡]": "😴", "[大哭]": "😢", "[尴尬]": "😅", "[发怒]": "😡", "[调皮]": "😜", "[呲牙]": "😁", "[惊讶]": "😲", "[难过]": "😦", "[酷]": "😎", "[冷汗]": "😓", "[抓狂]": "😫", "[吐]": "🤢", "[偷笑]": "🤭", "[愉快]": "😊", "[白眼]": "🙄", "[傲慢]": "😏", "[饥饿]": "😋", "[困]": "😪", "[惊恐]": "😱", "[流汗]": "😅", "[憨笑]": "😆", "[悠闲]": "😌", "[奋斗]": "💪", "[咒骂]": "🤬", "[疑问]": "❓", "[嘘]": "🤫", "[晕]": "😵", "[折磨]": "😖", "[衰]": "😩", "[骷髅]": "💀", "[敲打]": "🔨", "[再见]": "👋", "[擦汗]": "😓", "[抠鼻]": "😒", "[鼓掌]": "👏", "[糗大了]": "😳", "[坏笑]": "😏", "[左哼哼]": "😝", "[右哼哼]": "😝", "[哈欠]": "🥱", "[鄙视]": "😒", "[委屈]": "🥺", "[快哭了]": "🥲", "[阴险]": "😏", "[亲亲]": "😘", "[吓]": "😱", "[可怜]": "🥺", "[菜刀]": "🔪", "[西瓜]": "🍉", "[啤酒]": "🍺", "[篮球]": "🏀", "[乒乓]": "🏓", "[咖啡]": "☕", "[饭]": "🍚", "[猪头]": "🐷", "[玫瑰]": "🌹", "[凋谢]": "🥀", "[嘴唇]": "👄", "[爱心]": "❤️", "[心碎]": "💔", "[蛋糕]": "🎂", "[闪电]": "⚡", "[炸弹]": "💣", "[刀]": "🗡️", "[足球]": "⚽", "[瓢虫]": "🐞", "[便便]": "💩", "[月亮]": "🌙", "[太阳]": "☀️", "[礼物]": "🎁", "[拥抱]": "🤗", "[强]": "👍", "[弱]": "👎", "[握手]": "🤝", "[胜利]": "✌️", "[抱拳]": "🙏", "[勾引]": "💃", "[拳头]": "👊", "[差劲]": "👎", "[爱你]": "🤘", "[NO]": "🙅", "[爱情]": "💑", "[飞吻]": "😘", "[跳跳]": "💃", "[发抖]": "😨", "[怄火]": "😱", "[转圈]": "💫", "[磕头]": "🙇", "[回头]": "🔄", "[跳绳]": "🤸", "[挥手]": "👋", "[激动]": "🤩", "[街舞]": "🕺", "[献吻]": "😘", "[左太极]": "☯️", "[右太极]": "☯️", "[疯了]": "🤪", "[Bah! L]": "😝", "[Bah! R]": "😝", "[Kiss]": "😘", "[Wrath]": "😱", "[Lips]": "👄", "[Dagger]": "🗡️", "[Ladybug]": "🐞", "[Poop]": "💩", "[Beckon]": "💃", "[Pinky]": "👎", "[Nuh-uh]": "🙅", "[InLove]": "💑", "[Blowkiss]": "😘", "[Aaagh!]": "😱", "[Kotow]": "🙇", "[Dramatic]": "🔄", "[JumpRope]": "🤸", "[Surrender]": "🙌", "[投降]": "🙌", "[Hooray]": "🎉", "[庆祝]": "🎉", "[Meditate]": "🧘", "[冥想]": "🧘", "[Smooch]": "😘", "[TaiChi L]": "☯️", "[TaiChi R]": "☯️", "[捂脸]": "🤦", "[奸笑]": "😏", "[机智]": "🤓", "[皱眉]": "😟", "[耶]": "✌️", "[吃瓜]": "🍉", "[加油]": "💪", "[汗]": "😅", "[OMG]": "😱", "[天啊]": "😱", "[嗯]": "🤔", "[Respect]": "🫡", "[尊重]": "🫡", "[旺柴]": "🐶", "[好的]": "👌", "[MyBad]": "🤦", "[打脸]": "🤦", "[哇]": "🤩", "[无聊]": "🥱", "[赞]": "🤩", "[让我看看]": "🧐", "[叹气]": "😮‍💨", "[受伤]": "😣", "[裂开]": "💔", "[开心]": "😊", "[Sick]": "🤒", "[生病]": "🤒", "[Flushed]": "😳", "[脸红]": "😳", "[哈哈]": "😂", "[恐惧]": "😱", "[Let Down]": "😞", "[失望]": "😞", "[无语]": "🙄", "[嗨]": "👋", "[Salute]": "🫡", "[敬礼]": "🫡", "[合十]": "🙏", "[派对]": "🥳", "[红包]": "🧧", "[发财]": "🤑", "[福]": "🧧", "[爆竹]": "🧨", "[烟花]": "🎆", "[Grimance]": "😬", "[發]": "🤑", "[苦涩]": "😖", "[啊]": "😮", "[比心]": "🫰", "[破涕为笑]": "😂", "[社会社会]": "😏", "[666]": "6️⃣", "[翻白眼]": "🙄", "[你懂的]": "😏", "[我酸了]": "🍋", "[酸了]": "🍋", "[柠檬]": "🍋", "[辣眼睛]": "🫣", "[看]": "👀", "[吃瓜群众]": "🍉"};
+  // 英文 token 大小写不敏感（[smile] / [Smile] 都认）；中文保持原样。
+  var LOWER = {};
+  for (var k in MAP) {
+    if (Object.prototype.hasOwnProperty.call(MAP, k)) {
+      LOWER[k.toLowerCase()] = MAP[k];
+    }
+  }
+  var RE = /\[[^\[\]\n]{1,32}\]/g;
+  window.WX_APPLY_EMOJI = function(root){
+    if (!window.WX_EMOJI_ON || !root) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var nodes = [], n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    for (var i = 0; i < nodes.length; i++) {
+      var t = nodes[i].nodeValue;
+      if (!t || t.indexOf('[') < 0) continue;
+      var out = '', last = 0, m;
+      RE.lastIndex = 0;
+      while ((m = RE.exec(t))) {
+        var key = m[0];
+        var val = MAP[key] || MAP[key.toLowerCase()] || LOWER[key.toLowerCase()];
+        if (!val) continue;
+        out += t.slice(last, m.index) + val;
+        last = m.index + key.length;
+      }
+      if (out) nodes[i].nodeValue = out + t.slice(last);
+    }
+  };
+})();
+</script>
+<script>
+(function(){
+  var DEF = window.WX_DEFAULTS || {};
+  var PKEY = 'wx_html_prefs_v1';
+  var EKEY = 'wx_emoji_on';
+  var HKEY = 'wx_hover_actions_v1';
+  var gear = document.getElementById('gear');
+  var panel = document.getElementById('settingsPanel');
+  var closeBtn = document.getElementById('settingsClose');
+  var toggle = document.getElementById('emojiToggle');
+  var timeSel = document.getElementById('timeMode');
+  var fmtSel = document.getElementById('timeFmt');
+  var fmtRow = document.getElementById('timeFmtRow');
+  var fmtCustom = document.getElementById('timeFmtCustom');
+  var sChat = document.getElementById('chatWidth');
+  var sBubble = document.getElementById('bubbleWidth');
+  var sRadius = document.getElementById('radius');
+  var vChat = document.getElementById('vChat');
+  var vBubble = document.getElementById('vBubble');
+  var vRadius = document.getElementById('vRadius');
+  var saveBtn = document.getElementById('saveDefault');
+  var resetBtn = document.getElementById('resetDefault');
+  var transcriptToggle = document.getElementById('transcriptToggle');
+  var revokedToggle = document.getElementById('revokedToggle');
+  var hoverLayout = document.getElementById('hoverLayout');
+  var hoverTrigger = document.getElementById('hoverTrigger');
+  var colorSelf = document.getElementById('colorSelf');
+  var colorOther = document.getElementById('colorOther');
+  var colorHl = document.getElementById('colorHl');
+  var colorHbu = document.getElementById('colorHbu');
+  var colorHbo = document.getElementById('colorHbo');
+  var swSelf = document.getElementById('swSelf');
+  var swOther = document.getElementById('swOther');
+  var swHl = document.getElementById('swHl');
+  var swHbu = document.getElementById('swHbu');
+  var swHbo = document.getElementById('swHbo');
+  var PRESETS = ['%H:%M:%S %Y-%m-%d %a', '%H:%M:%S %Y-%m-%d', '%Y-%m-%d %H:%M:%S',
+                 '%m-%d %H:%M', '%H:%M'];
+  var DEF_FMT = '%H:%M:%S %Y-%m-%d %a';
+
+  function num(v, d, lo, hi){
+    v = parseFloat(v);
+    if (!isFinite(v)) v = d;
+    v = Math.round(v);
+    if (v < lo) v = lo;
+    if (v > hi) v = hi;
+    return v;
+  }
+  function readStored(){
+    var p = {};
+    try { p = JSON.parse(localStorage.getItem(PKEY) || '{}') || {}; } catch (e) { p = {}; }
+    return p || {};
+  }
+  var stored = readStored();
+  function defVal(key, fallback){
+    var v = DEF[key];
+    return (v === undefined || v === null) ? fallback : v;
+  }
+
+  // ---------------- 发送时间格式（strftime 编码 → 浏览器里的格式化） ----------------
+  var WEEK_CN = ['日','一','二','三','四','五','六'];
+  var WEEK_EN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  var WEEK_EN_FULL = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var MON_CN = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+  function pad2(n){ return (n < 10 ? '0' : '') + n; }
+  function pad3(n){ return (n < 10 ? '00' : (n < 100 ? '0' : '')) + n; }
+  window.WX_FMT_TIME = function(ts, pat){
+    var d = new Date((parseInt(ts, 10) || 0) * 1000);
+    if (isNaN(d.getTime())) return '';
+    pat = pat || prefs.fmt || DEF_FMT;
+    var H = d.getHours(), h12 = H % 12; if (h12 === 0) h12 = 12;
+    var map = {
+      '%Y': String(d.getFullYear()),
+      '%y': pad2(d.getFullYear() % 100),
+      '%m': pad2(d.getMonth() + 1),
+      '%d': pad2(d.getDate()),
+      '%e': String(d.getDate()),
+      '%H': pad2(H),
+      '%I': pad2(h12),
+      '%M': pad2(d.getMinutes()),
+      '%S': pad2(d.getSeconds()),
+      '%p': H < 12 ? 'AM' : 'PM',
+      '%j': pad3(Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000)),
+      '%a': WEEK_EN[d.getDay()],
+      '%A': WEEK_EN_FULL[d.getDay()],
+      '%b': MON_CN[d.getMonth()],
+      '%B': MON_CN[d.getMonth()],
+      '%F': d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()),
+      '%T': pad2(H) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()),
+      '%s': String(Math.floor(d.getTime() / 1000)),
+      '%%': '%'
+    };
+    var out = String(pat || DEF_FMT).replace(/%[A-Za-z%]/g, function(tok){
+      return (map[tok] !== undefined) ? map[tok] : tok;
+    });
+    return out || String(pat);
+  };
+  function stampNode(el){
+    var node = el;
+    while (node && node.nodeType === 1){
+      if (node.getAttribute && node.getAttribute('data-t') !== null) return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+  window.WX_APPLY_TIME_FORMAT = function(){
+    var nodes = document.querySelectorAll('.mt, .st');
+    for (var i = 0; i < nodes.length; i++){
+      var row = stampNode(nodes[i]);
+      if (!row) continue;
+      var ts = parseInt(row.getAttribute('data-t') || '0', 10) || 0;
+      if (!ts) continue;
+      nodes[i].textContent = window.WX_FMT_TIME(ts, prefs.fmt);
+    }
+  };
+
+  // ---------------- 气泡悬浮菜单：显示哪些选项（以后可以加更多） ----------------
+  function readHover(){
+    var def = ['quote', 'detail'];
+    try {
+      var raw = localStorage.getItem(HKEY);
+      if (!raw) return def.slice();
+      var arr = JSON.parse(raw);
+      if (arr && arr.length !== undefined) return arr.map(String);
+    } catch (e) {}
+    return def.slice();
+  }
+  var hoverActs = readHover();
+  window.WX_HOVER_ACTIONS = function(){ return hoverActs.slice(); };
+  window.WX_SET_HOVER_ACTIONS = function(list){
+    hoverActs = (list || []).map(String);
+    try { localStorage.setItem(HKEY, JSON.stringify(hoverActs)); } catch (e) {}
+    if (window.WX_REFRESH_HOVER) { try { window.WX_REFRESH_HOVER(); } catch (e) {} }
+  };
+  function syncHoverBoxes(){
+    var boxes = document.querySelectorAll('#settingsPanel input[data-act]');
+    for (var i = 0; i < boxes.length; i++){
+      boxes[i].checked = hoverActs.indexOf(boxes[i].getAttribute('data-act')) >= 0;
+      if (!boxes[i]._wxBound){
+        boxes[i]._wxBound = true;
+        boxes[i].addEventListener('change', function(){
+          var act = this.getAttribute('data-act');
+          var idx = hoverActs.indexOf(act);
+          if (this.checked){ if (idx < 0) hoverActs.push(act); }
+          else if (idx >= 0){ hoverActs.splice(idx, 1); }
+          window.WX_SET_HOVER_ACTIONS(hoverActs);
+        });
+      }
+    }
+  }
+
+  function normColor(value, fallback){
+    var v = String(value || '').trim();
+    if (!v) return fallback;
+    if (v.charAt(0) !== '#') v = '#' + v;
+    if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v)) return v;
+    return fallback;
+  }
+  var prefs = {
+    revoked: stored.revoked === true,
+    chat: num(stored.chat !== undefined ? stored.chat : defVal('chat', 880), 880, 520, 1500),
+    bubble: num(stored.bubble !== undefined ? stored.bubble : defVal('bubble', 68), 68, 28, 92),
+    radius: num(stored.radius !== undefined ? stored.radius : defVal('radius', 12), 12, 0, 26),
+    time: (stored.time || defVal('time', 'always')),
+    fmt: (stored.fmt || defVal('timefmt', DEF_FMT)),
+    transcript: (stored.transcript !== undefined) ? !!stored.transcript
+                : (defVal('transcript', true) !== false),
+    hlayout: (stored.hlayout || defVal('hlayout', 'v')) === 'h' ? 'h' : 'v',
+    htrigger: (stored.htrigger || defVal('htrigger', 'click')) === 'click' ? 'click' : 'hover',
+    selfc: normColor(stored.selfc || defVal('selfc', '#B9F2B1'), '#B9F2B1'),
+    otherc: normColor(stored.otherc || defVal('otherc', '#F0F0F2'), '#F0F0F2'),
+    hlc: normColor(stored.hlc || defVal('hlc', '#EDF7E8'), '#EDF7E8'),
+    hbuc: normColor(stored.hbuc || defVal('hbuc', '#FA9D3B'), '#FA9D3B'),
+    hboc: normColor(stored.hboc || defVal('hboc', '#FDCE9D'), '#FDCE9D')
+  };
+  function bubblePx(){
+    return Math.max(120, Math.round(prefs.chat * prefs.bubble / 100));
+  }
+  // 语音气泡长度不再跟时长绑定（固定宽度包裹进度条），这里不再按比例改宽度。
+  function applyVoiceWidths(){}
+  var emojiOn = (readStored().emoji !== undefined)
+      ? !!readStored().emoji
+      : (defVal('emoji', true) !== false);
+  try {
+    var lv = localStorage.getItem(EKEY);
+    if (lv === '0') emojiOn = false;
+    else if (lv === '1') emojiOn = true;
+  } catch (e) {}
+
+  function applyPrefs(){
+    var changed = window.WX_SHOW_REVOKED !== prefs.revoked;
+    window.WX_SHOW_REVOKED = prefs.revoked;
+    document.body.classList.toggle('hide-revoked', !prefs.revoked);
+    if (revokedToggle) revokedToggle.checked = prefs.revoked;
+    if (changed && window.WX_REVOKED_CHANGED) window.WX_REVOKED_CHANGED();
+    var root = document.documentElement;
+    if (root && root.style && root.style.setProperty){
+      root.style.setProperty('--maxw', prefs.chat + 'px');
+      root.style.setProperty('--bubble-max', prefs.bubble + '%');
+      root.style.setProperty('--bubble-px', bubblePx() + 'px');
+      root.style.setProperty('--radius', prefs.radius + 'px');
+      root.style.setProperty('--bubble-self', prefs.selfc);
+      root.style.setProperty('--bubble-other', prefs.otherc);
+      root.style.setProperty('--hl', prefs.hlc);
+      root.style.setProperty('--hb-unopened', prefs.hbuc);
+      root.style.setProperty('--hb-opened', prefs.hboc);
+    }
+    document.body.classList.toggle('tm-gap', prefs.time === 'gap');
+    document.body.classList.toggle('hide-tr', !prefs.transcript);
+    if (vChat) vChat.textContent = prefs.chat + 'px';
+    if (vBubble) vBubble.textContent = prefs.bubble + '%';
+    if (vRadius) vRadius.textContent = prefs.radius + 'px';
+    if (sChat) sChat.value = prefs.chat;
+    if (sBubble) sBubble.value = prefs.bubble;
+    if (sRadius) sRadius.value = prefs.radius;
+    if (timeSel) timeSel.value = prefs.time;
+    if (fmtSel){
+      if (PRESETS.indexOf(prefs.fmt) >= 0){ fmtSel.value = prefs.fmt; }
+      else { fmtSel.value = '__custom__'; }
+    }
+    if (fmtRow) fmtRow.style.display = (fmtSel && fmtSel.value === '__custom__') ? '' : 'none';
+    if (fmtCustom) fmtCustom.value = prefs.fmt;
+    if (transcriptToggle) transcriptToggle.checked = prefs.transcript;
+    if (hoverLayout) hoverLayout.value = prefs.hlayout;
+    if (hoverTrigger) hoverTrigger.value = prefs.htrigger;
+    if (colorSelf) colorSelf.value = prefs.selfc;
+    if (colorOther) colorOther.value = prefs.otherc;
+    if (colorHl) colorHl.value = prefs.hlc;
+    if (colorHbu) colorHbu.value = prefs.hbuc;
+    if (colorHbo) colorHbo.value = prefs.hboc;
+    if (swSelf && swSelf.style) swSelf.style.background = prefs.selfc;
+    if (swOther && swOther.style) swOther.style.background = prefs.otherc;
+    if (swHl && swHl.style) swHl.style.background = prefs.hlc;
+    if (swHbu && swHbu.style) swHbu.style.background = prefs.hbuc;
+    if (swHbo && swHbo.style) swHbo.style.background = prefs.hboc;
+    syncHoverBoxes();
+    applyVoiceWidths();
+    if (window.WX_APPLY_TIME_FORMAT) { try { window.WX_APPLY_TIME_FORMAT(); } catch (e) {} }
+    if (window.WX_APPLY_TIMES) { try { window.WX_APPLY_TIMES(); } catch (e) {} }
+    if (window.WX_REFRESH_HOVER) { try { window.WX_REFRESH_HOVER(); } catch (e) {} }
+  }
+  window.WX_HOVER_PREFS = function(){
+    return {layout: prefs.hlayout, trigger: prefs.htrigger};
+  };
+
+  function writeEmoji(on){
+    document.body.classList.toggle('no-wechat-emoji', !on);
+  }
+  window.WX_EMOJI_ON = emojiOn;
+  writeEmoji(emojiOn);
+  window.WX_SET_EMOJI = function(on){
+    window.WX_EMOJI_ON = !!on;
+    emojiOn = !!on;
+    try { localStorage.setItem(EKEY, on ? '1' : '0'); } catch (e) {}
+    writeEmoji(!!on);
+  };
+
+  applyPrefs();
+  if (toggle){
+    toggle.checked = emojiOn;
+    toggle.addEventListener('change', function(){
+      window.WX_SET_EMOJI(this.checked);
+      if (window.WX_RERENDER) { try { window.WX_RERENDER(); } catch (e) {} }
+    });
+  }
+  if (timeSel){
+    timeSel.addEventListener('change', function(){
+      prefs.time = this.value === 'gap' ? 'gap' : 'always';
+      applyPrefs();
+    });
+  }
+  if (fmtSel){
+    fmtSel.addEventListener('change', function(){
+      if (this.value === '__custom__'){
+        if (fmtRow) fmtRow.style.display = '';
+        if (fmtCustom) { fmtCustom.focus(); fmtCustom.select(); }
+      } else {
+        prefs.fmt = this.value;
+        if (fmtRow) fmtRow.style.display = 'none';
+      }
+      applyPrefs();
+    });
+  }
+  if (fmtCustom){
+    fmtCustom.addEventListener('input', function(){
+      var v = String(this.value || '').trim();
+      if (!v) return;
+      prefs.fmt = v;
+      if (fmtSel) fmtSel.value = '__custom__';
+      if (fmtRow) fmtRow.style.display = '';
+      if (window.WX_APPLY_TIME_FORMAT) { try { window.WX_APPLY_TIME_FORMAT(); } catch (e) {} }
+    });
+  }
+  function bindRange(el, key){
+    if (!el) return;
+    el.addEventListener('input', function(){
+      prefs[key] = num(this.value, prefs[key], 0, 9999);
+      applyPrefs();
+    });
+  }
+  bindRange(sChat, 'chat');
+  bindRange(sBubble, 'bubble');
+  bindRange(sRadius, 'radius');
+
+  if (revokedToggle) revokedToggle.addEventListener('change', function(){
+    prefs.revoked = this.checked;
+    applyPrefs();
+  });
+  if (transcriptToggle){
+    transcriptToggle.checked = prefs.transcript;
+    transcriptToggle.addEventListener('change', function(){
+      prefs.transcript = !!this.checked;
+      applyPrefs();
+    });
+  }
+  if (hoverLayout){
+    hoverLayout.addEventListener('change', function(){
+      prefs.hlayout = this.value === 'h' ? 'h' : 'v';
+      applyPrefs();
+    });
+  }
+  if (hoverTrigger){
+    hoverTrigger.addEventListener('change', function(){
+      prefs.htrigger = this.value === 'click' ? 'click' : 'hover';
+      applyPrefs();
+    });
+  }
+  function bindColor(input, key, fallback){
+    if (!input) return;
+    input.addEventListener('input', function(){
+      var v = String(this.value || '').trim();
+      if (!v) return;
+      if (v.charAt(0) !== '#') v = '#' + v;
+      if (!/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v)) return;
+      prefs[key] = v;
+      applyPrefs();
+    });
+    input.addEventListener('blur', function(){
+      this.value = prefs[key] || fallback;
+    });
+  }
+  bindColor(colorSelf, 'selfc', '#B9F2B1');
+  bindColor(colorOther, 'otherc', '#F0F0F2');
+  bindColor(colorHl, 'hlc', '#EDF7E8');
+  bindColor(colorHbu, 'hbuc', '#FA9D3B');
+  bindColor(colorHbo, 'hboc', '#FDCE9D');
+
+  if (saveBtn){
+    saveBtn.addEventListener('click', function(){
+      var data = {chat: prefs.chat, bubble: prefs.bubble, radius: prefs.radius,
+                  time: prefs.time, fmt: prefs.fmt, emoji: emojiOn,
+                  transcript: prefs.transcript, revoked: prefs.revoked, hlayout: prefs.hlayout,
+                  htrigger: prefs.htrigger, selfc: prefs.selfc,
+                  otherc: prefs.otherc, hlc: prefs.hlc,
+                  hbuc: prefs.hbuc, hboc: prefs.hboc};
+      try { localStorage.setItem(PKEY, JSON.stringify(data)); } catch (e) {}
+      saveBtn.textContent = '已设为默认值';
+      setTimeout(function(){ saveBtn.textContent = '设为默认值'; }, 1600);
+    });
+  }
+  if (resetBtn){
+    resetBtn.addEventListener('click', function(){
+      try { localStorage.removeItem(PKEY); } catch (e) {}
+      prefs.chat = num(defVal('chat', 880), 880, 520, 1500);
+      prefs.bubble = num(defVal('bubble', 68), 68, 28, 92);
+      prefs.radius = num(defVal('radius', 12), 12, 0, 26);
+      prefs.time = defVal('time', 'always');
+      prefs.fmt = defVal('timefmt', DEF_FMT);
+      prefs.transcript = defVal('transcript', true) !== false;
+      prefs.revoked = false;
+      prefs.hlayout = (defVal('hlayout', 'v') === 'h') ? 'h' : 'v';
+      prefs.htrigger = (defVal('htrigger', 'click') === 'click') ? 'click' : 'hover';
+      prefs.selfc = normColor(defVal('selfc', '#B9F2B1'), '#B9F2B1');
+      prefs.otherc = normColor(defVal('otherc', '#F0F0F2'), '#F0F0F2');
+      prefs.hlc = normColor(defVal('hlc', '#EDF7E8'), '#EDF7E8');
+      prefs.hbuc = normColor(defVal('hbuc', '#FA9D3B'), '#FA9D3B');
+      prefs.hboc = normColor(defVal('hboc', '#FDCE9D'), '#FDCE9D');
+      applyPrefs();
+    });
+  }
+
+  if (gear && panel){
+    gear.addEventListener('click', function(e){
+      e.stopPropagation();
+      panel.classList.toggle('on');
+    });
+    if (closeBtn) closeBtn.addEventListener('click', function(){ panel.classList.remove('on'); });
+    document.addEventListener('click', function(e){
+      if (!panel.classList.contains('on')) return;
+      if (panel.contains(e.target) || gear.contains(e.target)) return;
+      panel.classList.remove('on');
+    });
+  }
+})();
+</script>
+<script>
+window.WX_LIGHTBOX = function(box, img, video, selector, scopeFor, loadMore){
+  if (!box || !img) return;
+  var origin, scope, scale = 1, x = 0, y = 0, drag, stepping = false, version = 0;
+  function paint(){
+    img.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')';
+    img.classList.toggle('zoomed', scale > 1);
+  }
+  function reset(){
+    scale = 1; x = 0; y = 0; drag = null;
+    img.classList.remove('dragging');
+    paint();
+  }
+  function stopVideo(){
+    if (video && !video.hidden){
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      video.hidden = true;
+    }
+  }
+  function show(node){
+    if (!node) return;
+    stopVideo();
+    origin = node;
+    img.hidden = false;
+    img.src = node.getAttribute('data-full') || node.getAttribute('src');
+    reset();
+    box.classList.add('on');
+  }
+  function close(){
+    version++;
+    box.classList.remove('on');
+    origin = null;
+    img.removeAttribute('src');
+    stopVideo();
+  }
+  function step(dir, stamp){
+    if (!origin || stamp !== version) return Promise.resolve();
+    var nodes = Array.from(scope.querySelectorAll(selector)).filter(function(n){
+      return n.getClientRects().length;
+    });
+    var index = nodes.indexOf(origin);
+    if (index < 0) return Promise.resolve();
+    var next = nodes[index + dir];
+    if (next){ show(next); return Promise.resolve(); }
+    return Promise.resolve(loadMore && loadMore(dir, scope)).then(function(more){
+      if (more) return step(dir, stamp);
+    });
+  }
+  document.addEventListener('click', function(e){
+    var node = e.target;
+    if (node.matches && node.matches(selector)){
+      e.preventDefault();
+      e.stopPropagation();
+      version++;
+      scope = scopeFor(node);
+      show(node);
+    } else if (video && node.getAttribute && node.getAttribute('data-video')){
+      e.preventDefault();
+      e.stopPropagation();
+      version++;
+      origin = null;
+      img.hidden = true;
+      img.removeAttribute('src');
+      video.hidden = false;
+      video.src = node.getAttribute('data-video');
+      box.classList.add('on');
+      video.play().catch(function(){});
+    }
+  }, true);
+  box.addEventListener('click', function(e){ if (e.target === box) close(); });
+  box.addEventListener('wheel', function(e){
+    if (!origin) return;
+    e.preventDefault();
+    if (!e.deltaY) return;
+    var next = Math.min(8, Math.max(1, scale * (e.deltaY < 0 ? 1.18 : 1 / 1.18)));
+    if (next === scale) return;
+    var r = img.getBoundingClientRect(), ratio = 1 - next / scale;
+    x = next === 1 ? 0 : x + ratio * (e.clientX - r.left - r.width / 2);
+    y = next === 1 ? 0 : y + ratio * (e.clientY - r.top - r.height / 2);
+    scale = next;
+    paint();
+  }, {passive: false});
+  img.addEventListener('pointerdown', function(e){
+    if (scale <= 1 || e.button !== 0) return;
+    e.preventDefault();
+    img.setPointerCapture(e.pointerId);
+    drag = [x - e.clientX, y - e.clientY];
+    img.classList.add('dragging');
+  });
+  img.addEventListener('pointermove', function(e){
+    if (!drag) return;
+    x = drag[0] + e.clientX; y = drag[1] + e.clientY;
+    paint();
+  });
+  img.addEventListener('lostpointercapture', function(){
+    drag = null;
+    img.classList.remove('dragging');
+  });
+  img.addEventListener('dragstart', function(e){ e.preventDefault(); });
+  document.addEventListener('keydown', function(e){
+    if (!box.classList.contains('on')) return;
+    if (e.key === 'Escape'){ close(); e.stopImmediatePropagation(); return; }
+    if (!origin || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (stepping) return;
+    stepping = true;
+    step(e.key === 'ArrowLeft' ? -1 : 1, version).finally(function(){ stepping = false; });
+  }, true);
+};
+
+(function(){
+  var META = window.WX_META || {};
+  var MODE = META.mode || 'single';          // single | continuous（daily 旧页面仅兼容读取）
+  var DATA = window.WX_DATA || [];
+  var DAYS = window.WX_DAYS || [];
+  var list = document.getElementById('list');
+  var botSentinel = document.getElementById('sentinel');
+  var topSentinel = document.getElementById('topSentinel');
+  var q = document.getElementById('q');
+  var qFrom = document.getElementById('qFrom');
+  var qTo = document.getElementById('qTo');
+  var qBtn = document.getElementById('qBtn');
+  var qClear = document.getElementById('qClear');
+  var results = document.getElementById('results');
+  var hit = document.getElementById('hit');
+  var tq = document.getElementById('tq');
+  var jumpBtn = document.getElementById('jump');
+  var box = document.getElementById('lightbox');
+  var boxImg = document.getElementById('lightboxImg');
+  var fwdBox = document.getElementById('fwdModal');
+  var fwdTitle = document.getElementById('fwdTitle');
+  var fwdBody = document.getElementById('fwdBody');
+  var detailBox = document.getElementById('detailModal');
+  var detailTitle = document.getElementById('detailTitle');
+  var detailBody = document.getElementById('detailBody');
+  var audio = document.getElementById('wxAudio');
+  var BATCH = 100;
+  var searchDesc = false;
+  var hitRows = [], hitShown = 0, hitKw = '', hitBound = false;
+  var HIT_CHUNK = 200;
+
+  if (!list) return;
+
+  function fmtCount(n){ return (n || 0).toLocaleString('zh-CN'); }
+  function applyEmoji(el){
+    if (window.WX_APPLY_EMOJI) { try { window.WX_APPLY_EMOJI(el); } catch (e) {} }
+  }
+  function el(tag, cls){
+    var d = document.createElement(tag || 'div');
+    if (cls) d.className = cls;
+    return d;
+  }
+  function nearest(node, cls){
+    while (node && node.nodeType === 1){
+      if (node.classList && node.classList.contains(cls)) return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+
+  // ======================= 单条消息 → DOM =======================
+  function postProcess(el){
+    if (!el) return;
+    applyEmoji(el);
+    var cards = el.querySelectorAll ? el.querySelectorAll('.fwd') : [];
+    for (var i = 0; i < cards.length; i++) buildFwd(cards[i]);
+  }
+
+  function buildFwd(card){
+    if (!card || card.getAttribute('data-ready') === '1') return;
+    var holder = card.querySelector('script.fwd-json');
+    if (!holder) return;
+    var data = null;
+    try { data = JSON.parse(holder.textContent || '{}'); } catch (e) { data = null; }
+    if (!data) return;
+    card.setAttribute('data-ready', '1');
+    var lines = card.querySelector('.fwd-lines');
+    var more = card.querySelector('.fwd-more');
+    var items = data.l || [];
+    if (lines){
+      var n = Math.min(5, items.length);
+      for (var i = 0; i < n; i++){
+        var it = fwdItem(items[i]);
+        if (it.rec){
+          lines.appendChild(buildSubCard(it.rec, it));
+          continue;
+        }
+        var d = el('div', 'fwd-li');
+        var who = document.createElement('b');
+        who.textContent = (it.n || '') + ': ';
+        d.appendChild(who);
+        var t = document.createElement('span');
+        t.textContent = it.i ? (it.x || '[图片]') : (it.x || '');
+        d.appendChild(t);
+        lines.appendChild(d);
+      }
+    }
+    // 用户要求：只保留“共 n 条”，不再显示“· 点击查看全部”
+    if (more) more.textContent = '共 ' + items.length + ' 条';
+    card._wxFwd = data;
+  }
+
+  // 嵌套的转发聊天记录：卡片里再显示一个小转发框（标题 + 前 5 行 + 共 n 条）
+  function buildSubCard(rec, outer){
+    var sub = el('div', 'fwd-sub');
+    sub.setAttribute('role', 'button');
+    sub.setAttribute('tabindex', '0');
+    sub._wxRec = rec;
+    var title = el('div', 'fwd-t');
+    title.textContent = rec.t || '转发的聊天记录';
+    sub.appendChild(title);
+    var lines = el('div', 'fwd-lines');
+    var items = rec.l || [];
+    var n = Math.min(5, items.length);
+    for (var i = 0; i < n; i++){
+      var it = fwdItem(items[i]);
+      if (it.rec){
+        lines.appendChild(buildSubCard(it.rec, it));
+        continue;
+      }
+      var d = el('div', 'fwd-li');
+      var who = document.createElement('b');
+      who.textContent = (it.n || '') + ': ';
+      d.appendChild(who);
+      var t = document.createElement('span');
+      t.textContent = it.i ? (it.x || '[图片]') : (it.x || '');
+      d.appendChild(t);
+      lines.appendChild(d);
+    }
+    if (outer && outer.n){
+      sub.setAttribute('title', (outer.n || '') + (outer.t ? ' · ' + outer.t : ''));
+    }
+    sub.appendChild(lines);
+    var more = el('div', 'fwd-more');
+    more.textContent = '共 ' + (rec.l || []).length + ' 条';
+    sub.appendChild(more);
+    return sub;
+  }
+
+  // 转发记录里的一条：新格式是对象 {n,t,x,i,s,miss,...}，兼容旧格式 [谁, 时间, 内容]
+  function fwdItem(it){
+    if (!it) return {n: '', t: '', x: ''};
+    if (it.n !== undefined || it.x !== undefined || it.i !== undefined) return it;
+    if (it.length !== undefined) return {n: it[0] || '', t: it[1] || '', x: it[2] || ''};
+    return {n: '', t: '', x: ''};
+  }
+
+  function rowsIn(container){
+    if (!container || !container.querySelectorAll) return [];
+    var out = [], nodes = container.querySelectorAll('.row,.multi');
+    for (var i = 0; i < nodes.length; i++) out.push(nodes[i]);
+    return out;
+  }
+
+  // ======================= 视角切换（单聊对调 / 群聊任选成员） =======================
+  // 导出时 META.members = [{id, name, self}]，每条消息记录带 s（是否本人）和
+  // u（发送者 wxid）。切换视角只改行的 .me 类（CSS 负责气泡颜色和左右），
+  // 不重新渲染、不改变任何尺寸 → 页面不会抖，也不需要重新读 days/*.js。
+  var MEMBERS = (META.members && META.members.length) ? META.members.slice() : [];
+  var SELF_ID = META.self || '__self__';
+  var viewAs = SELF_ID;
+  var viewSel = document.getElementById('viewAs');
+  var viewRow = document.getElementById('viewAsRow');
+  var VIEW_KEY = 'wx_view_as_' + (META.username || '');
+
+  function rowIsMine(row){
+    if (!row || !row.getAttribute) return false;
+    if (viewAs === SELF_ID || !viewAs) return row.getAttribute('data-me') === '1';
+    return (row.getAttribute('data-sender') || '') === viewAs;
+  }
+  function styleRowPerspective(row){
+    if (!row || !row.classList) return;
+    row.classList.toggle('me', rowIsMine(row));
+    var who = row.querySelector ? row.querySelector('.who') : null;
+    if (who){
+      var orig = who.getAttribute('data-who') || who.textContent || '';
+      who.textContent = (row.getAttribute('data-me') === '1' && viewAs !== SELF_ID)
+        ? '我（本账号）' : orig;
+    }
+  }
+  function applyPerspective(){
+    var rows = rowsIn(list);
+    for (var i = 0; i < rows.length; i++) styleRowPerspective(rows[i]);
+    hideHoverBar();
+  }
+  function initPerspective(){
+    if (!MEMBERS.length || !viewSel || !viewRow) return;
+    for (var i = 0; i < MEMBERS.length; i++){
+      var mem = MEMBERS[i] || {};
+      var opt = document.createElement('option');
+      opt.value = mem.id || ('m' + i);
+      var nm = mem.name || mem.id || '?';
+      opt.textContent = mem.self ? (nm === '我' ? '我（本人）' : nm + '（我）') : nm;
+      viewSel.appendChild(opt);
+    }
+    viewRow.style.display = '';
+    try {
+      var saved = localStorage.getItem(VIEW_KEY);
+      if (saved){
+        for (var j = 0; j < MEMBERS.length; j++){
+          if (MEMBERS[j] && MEMBERS[j].id === saved){ viewAs = saved; break; }
+        }
+      }
+    } catch (e) {}
+    viewSel.value = viewAs;
+    viewSel.addEventListener('change', function(){
+      viewAs = this.value || SELF_ID;
+      try { localStorage.setItem(VIEW_KEY, viewAs); } catch (e) {}
+      applyPerspective();
+    });
+  }
+  // 供页面/调试直接切换（和下拉框等价）
+  window.WX_VIEW_AS = function(id){
+    viewAs = id || SELF_ID;
+    try { localStorage.setItem(VIEW_KEY, viewAs); } catch (e) {}
+    if (viewSel) viewSel.value = viewAs;
+    applyPerspective();
+  };
+  window.WX_GET_VIEW_AS = function(){ return viewAs; };
+
+  // ---------------- 时间显示方式（设置里可切换） ----------------
+  function markRow(row, ctx){
+    if (!window.WX_SHOW_REVOKED && row.classList.contains('revoked-row')) return;
+    var t = parseInt(row.getAttribute('data-t') || '0', 10) || 0;
+    var d = row.getAttribute('data-d') || '';
+    var hide = false;
+    if (ctx.day === d && t >= ctx.t && (t - ctx.t) < 300) hide = true;
+    var mt = row.querySelector ? row.querySelector('.mt') : null;
+    var st = row.querySelector ? row.querySelector('.st') : null;
+    if (mt) mt.classList.toggle('gh', hide);
+    if (st) st.classList.toggle('gh', hide);
+    if (t) ctx.t = t;
+    if (d) ctx.day = d;
+  }
+  function markRange(nodes, ctx){
+    for (var i = 0; i < nodes.length; i++) markRow(nodes[i], ctx);
+  }
+  var TIME_CTX = {t: 0, day: ''};
+  window.WX_APPLY_TIMES = function(){
+    var ctx = {t: 0, day: ''};
+    var nodes = rowsIn(list);
+    for (var i = 0; i < nodes.length; i++) markRow(nodes[i], ctx);
+    TIME_CTX = ctx;
+  };
+
+  // ---------------- 立即跳转（不要平滑滚动动画），到达后高亮 ----------------
+  var jumpAnchor = null;
+  function cancelJumpAnchor(){ jumpAnchor = null; }
+  function highlight(row){
+    if (!row || !row.classList) return;
+    row.classList.add('hl');
+    setTimeout(function(){ try { row.classList.remove('hl'); } catch (e) {} }, 1500);
+  }
+  function anchorJump(row){
+    // 跳过去以后，上下的图片/前一天的日期数据还会懒加载；如果这时页面高度变化，
+    // 目标就会被顶走（用户看到的“跳到了但很快又变掉”）。这里在 1.2 秒内把目标
+    // 钉在原来的屏幕位置，用户一旦自己滚动/按键就立刻放手。
+    var anchor = {row: row, top: 0, until: Date.now() + 1200};
+    var r0 = null;
+    try { r0 = row.getBoundingClientRect(); } catch (e) { r0 = null; }
+    if (!r0) return;
+    anchor.top = r0.top;
+    jumpAnchor = anchor;
+    function tick(){
+      if (jumpAnchor !== anchor) return;
+      var r = null;
+      try { r = row.getBoundingClientRect(); } catch (e) { r = null; }
+      if (r){
+        var diff = r.top - anchor.top;
+        if (Math.abs(diff) > 2 && window.scrollBy) window.scrollBy(0, diff);
+      }
+      if (Date.now() < anchor.until){
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);
+        else setTimeout(tick, 30);
+      } else if (jumpAnchor === anchor) {
+        jumpAnchor = null;
+      }
+    }
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);
+    else setTimeout(tick, 16);
+  }
+  function scrollThenHighlight(row){
+    if (!row) return Promise.resolve(false);
+    if (!window.WX_SHOW_REVOKED && row.classList.contains('revoked-row')){
+      info('这条消息已撤回，可在显示设置中开启查看');
+      return Promise.resolve(false);
+    }
+    // behavior:auto = 浏览器默认的瞬时跳转；不要再使用 smooth。
+    try { row.scrollIntoView({behavior: 'auto', block: 'center'}); }
+    catch (e) { try { row.scrollIntoView(); } catch (e2) {} }
+    requestAnimationFrame(function(){ highlight(row); anchorJump(row); });
+    return Promise.resolve(true);
+  }
+  if (window.addEventListener){
+    window.addEventListener('wheel', cancelJumpAnchor, {passive: true});
+    window.addEventListener('touchstart', cancelJumpAnchor, {passive: true});
+  }
+  document.addEventListener('keydown', function(e){
+    var k = e.key;
+    if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'PageUp' || k === 'PageDown'
+        || k === 'Home' || k === 'End' || k === ' ') cancelJumpAnchor();
+  });
+
+  // ======================= 图片大图 / 转发弹窗 / 语音播放器 =======================
+  window.WX_LIGHTBOX(box, boxImg, document.getElementById('lightboxVideo'),
+    'img.pic, img.sticker-img, img.qi, img.fwd-img',
+    function(img){ return (fwdBody && fwdBody.contains(img)) ? fwdBody : list; },
+    function(dir, scope){
+      if (scope !== list) return false;
+      if (MODE === 'continuous'){
+        if (loading || firstD < 0) return false;
+        loading = true;
+        var page = dir < 0 ? prependDay(firstD - 1) : appendDay(lastD + 1);
+        return page.finally(function(){ loading = false; });
+      }
+      if (dir < 0 || rendered >= cur.length) return false;
+      renderBatchLocal();
+      return true;
+    });
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Escape') return;
+    if (fwdBox) fwdBox.classList.remove('on');
+    if (detailBox) detailBox.classList.remove('on');
+    if (hoverBar) hoverBar.classList.remove('on');
+  });
+
+  function openFwd(card){
+    if (!fwdBox || !card) return;
+    buildFwd(card);
+    if (card._wxFwd) openFwdData(card._wxFwd);
+  }
+  function openFwdData(data){
+    if (!fwdBox || !data) return;
+    if (fwdTitle) fwdTitle.textContent = data.t || '转发的聊天记录';
+    if (fwdBody){
+      fwdBody.innerHTML = '';
+      var items = data.l || [];
+      for (var i = 0; i < items.length; i++){
+        var it = fwdItem(items[i]);
+        if (it.rec){
+          // 嵌套转发：也是一个转发框，点开再看里面的全部内容
+          fwdBody.appendChild(buildSubCard(it.rec, it));
+          continue;
+        }
+        var row = el('div', 'mi');
+        var who = el('div', 'mn'); who.textContent = it.n || '';
+        var txt = el('div', 'mx');
+        if (it.i){
+          // 转发记录里的图片：和小图/大图完全同一套（点开进灯箱）
+          var im = document.createElement('img');
+          im.className = 'fwd-img';
+          im.src = it.i;
+          im.setAttribute('data-full', it.i);
+          im.alt = '转发的图片';
+          im.setAttribute('loading', 'lazy');
+          txt.appendChild(im);
+          if (it.x && it.x !== '[图片]'){
+            var cap = el('div');
+            cap.textContent = it.x;
+            txt.appendChild(cap);
+          }
+        } else if (it.miss){
+          var miss = el('span', 'fwd-imiss');
+          miss.textContent = (it.x || '[图片]') + '（本机没有缓存）';
+          txt.appendChild(miss);
+        } else {
+          txt.textContent = it.x || '';
+          if (it.u){
+            var a = document.createElement('a');
+            a.href = it.u;
+            a.target = '_blank';
+            a.rel = 'noreferrer';
+            a.textContent = '打开链接';
+            txt.appendChild(document.createElement('br'));
+            txt.appendChild(a);
+          }
+        }
+        var tm = el('div', 'mtime'); tm.textContent = it.t || '';
+        row.appendChild(who); row.appendChild(txt); row.appendChild(tm);
+        fwdBody.appendChild(row);
+      }
+    }
+    fwdBox.classList.add('on');
+  }
+  if (fwdBox){
+    fwdBox.addEventListener('click', function(e){
+      if (e.target === fwdBox) { fwdBox.classList.remove('on'); return; }
+      // 弹窗里的嵌套转发卡片：再开一层（用同一个弹窗，显示内层内容）
+      var sub = nearest(e.target, 'fwd-sub');
+      if (sub && sub._wxRec){
+        e.preventDefault();
+        e.stopPropagation();
+        openFwdData(sub._wxRec);
+      }
+    });
+    var fwdClose = document.getElementById('fwdClose');
+    if (fwdClose) fwdClose.addEventListener('click', function(){ fwdBox.classList.remove('on'); });
+  }
+
+  // ======================= 气泡悬浮菜单（被引 / 详细信息 …） =======================
+  // 鼠标移到任意消息气泡上 → 出现一个选项列表。列表里显示哪些选项由左上角设置
+  // 里的勾选决定（localStorage: wx_hover_actions_v1），以后加新选项只要在
+  // HOVER_LABELS 里加一条 + 设置面板加一个 checkbox。
+  var HOVER_LABELS = {quote: '被引', detail: '详细信息'};
+  var hoverBar = null, hoverRow = null, hoverTimer = null;
+
+  function hoverPrefs(){
+    if (window.WX_HOVER_PREFS){
+      try { return window.WX_HOVER_PREFS() || {}; } catch (e) {}
+    }
+    return {layout: 'v', trigger: 'hover'};
+  }
+
+  function ensureHoverBar(){
+    if (hoverBar) return hoverBar;
+    hoverBar = el('div', 'hovertools');
+    hoverBar.setAttribute('role', 'menu');
+    if (document.body) document.body.appendChild(hoverBar);
+    hoverBar.addEventListener('mouseenter', function(){ clearTimeout(hoverTimer); });
+    hoverBar.addEventListener('mouseleave', function(){
+      if (hoverPrefs().trigger === 'click') return;
+      clearTimeout(hoverTimer);
+      hoverTimer = setTimeout(hideHoverBar, 180);
+    });
+    hoverBar.addEventListener('click', function(e){
+      var b = e.target;
+      if (!b || !b.getAttribute) return;
+      var act = b.getAttribute('data-act');
+      var row = hoverRow;
+      if (!act || !row) return;
+      e.preventDefault();
+      e.stopPropagation();
+      hideHoverBar();
+      doHoverAction(act, row);
+    });
+    return hoverBar;
+  }
+  function hoverActs(){
+    if (window.WX_HOVER_ACTIONS){
+      try { return window.WX_HOVER_ACTIONS() || []; } catch (e) {}
+    }
+    return ['quote', 'detail'];
+  }
+  function hideHoverBar(){
+    clearTimeout(hoverTimer);
+    if (hoverBar) hoverBar.classList.remove('on');
+  }
+  function showHoverBar(row, ev){
+    var acts = hoverActs();
+    if (!row || !acts.length){ hideHoverBar(); return; }
+    var bar = ensureHoverBar();
+    var hp = hoverPrefs();
+    bar.innerHTML = '';
+    for (var i = 0; i < acts.length; i++){
+      var label = HOVER_LABELS[acts[i]];
+      if (!label) continue;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.setAttribute('data-act', acts[i]);
+      bar.appendChild(b);
+    }
+    if (!bar.children || !bar.children.length){ hideHoverBar(); return; }
+    hoverRow = row;
+    bar.classList.toggle('h', hp.layout === 'h');
+    bar.classList.add('on');
+    // 关键：用**气泡本身**的矩形，而不是整行的矩形。整行横跨整个聊天区，
+    // 所以以前“对方的气泡挂最右端”实际是挂到屏幕右边、离气泡很远。
+    var anchorEl = bubbleElOf(row);
+    var r = null;
+    try { r = (anchorEl || row).getBoundingClientRect(); } catch (e) { r = null; }
+    if (!r) return;
+    var bw = bar.offsetWidth || 92, bh = bar.offsetHeight || 34;
+    var vw = window.innerWidth || 1024, vh = window.innerHeight || 800;
+    var left, top;
+    if (hp.trigger === 'click' && ev && typeof ev.clientX === 'number'){
+      // 点击显示：列表左上角就在鼠标点击的位置
+      left = ev.clientX;
+      top = ev.clientY;
+    } else if (row.classList && row.classList.contains('me')){
+      // 悬停显示：自己的气泡挂在最左端（远端）
+      left = r.left - bw - 8;
+      top = r.top;
+    } else {
+      // 悬停显示：对方的气泡挂在最右端（远端）
+      left = r.right + 8;
+      top = r.top;
+    }
+    if (hp.trigger !== 'click'){
+      // 放不下就翻到另一侧，绝不让列表跑出屏幕
+      if (left < 8) left = r.right + 8;
+      if (left + bw > vw - 8) left = r.left - bw - 8;
+      if (top + bh > vh - 8) top = vh - bh - 8;
+    }
+    left = Math.max(8, Math.min(left, vw - bw - 8));
+    top = Math.max(8, Math.min(top, vh - bh - 8));
+    bar.style.left = Math.round(left) + 'px';
+    bar.style.top = Math.round(top) + 'px';
+  }
+  function hoverRowOf(target){
+    var node = target;
+    while (node && node.nodeType === 1){
+      if (node.getAttribute && node.getAttribute('data-i') !== null
+          && node.getAttribute('data-t') !== null){
+        return node;
+      }
+      node = node.parentNode;
+    }
+    return null;
+  }
+  // 一条消息里真正“看得见的气泡/图片/卡片”元素：用来判断鼠标是不是在气泡上，
+  // 以及把悬浮列表贴到气泡的远端。只读 getBoundingClientRect，不改布局。
+  var BUBBLE_SEL = '.bubble,.pic,.sticker-wrap,.card,.hb,.namecard,.fwd,.video,.voiceline';
+  function bubbleElOf(row){
+    if (!row || !row.querySelector) return null;
+    var node = row.querySelector(BUBBLE_SEL);
+    return node || row.querySelector('.body') || row;
+  }
+  function bubbleAncestor(node){
+    while (node && node.nodeType === 1){
+      if (node.classList && (node.classList.contains('bubble') || node.classList.contains('pic')
+          || node.classList.contains('sticker-wrap') || node.classList.contains('card')
+          || node.classList.contains('fwd') || node.classList.contains('video')
+          || node.classList.contains('voiceline'))){
+        return node;
+      }
+      node = node.parentNode;
+    }
+    return null;
+  }
+  function hitBubble(row, x, y){
+    if (!row || !row.querySelectorAll) return false;
+    var nodes = row.querySelectorAll(BUBBLE_SEL);
+    for (var i = 0; i < nodes.length; i++){
+      var r = nodes[i].getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return true;
+    }
+    return false;
+  }
+  // 引用块 / 转发卡片 / 语音条 / 图片 / 链接这些自己有点击行为，别触发悬浮菜单
+  function hoverTarget(target, x, y){
+    var node = target;
+    while (node && node.nodeType === 1){
+      if (node.classList && (node.classList.contains('quote')
+          || node.classList.contains('fwd') || node.classList.contains('fwd-sub')
+          || node.classList.contains('vplay') || node.classList.contains('vtrack')
+          || node.classList.contains('pic') || node.classList.contains('sticker-img')
+          || node.classList.contains('qi'))){
+        return null;
+      }
+      if (node.tagName && /^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(node.tagName)) return null;
+      node = node.parentNode;
+    }
+    var row = hoverRowOf(target);
+    if (!row) return null;
+    // 只有点在/悬停在气泡（图片、卡片、语音条）上才显示；点这一行的空白处不算。
+    if (typeof x === 'number' && typeof y === 'number' && !hitBubble(row, x, y)) return null;
+    return row;
+  }
+  document.addEventListener('mouseover', function(e){
+    if (hoverPrefs().trigger !== 'hover') return;
+    var row = hoverTarget(e.target, e.clientX, e.clientY);
+    if (!row) return;
+    clearTimeout(hoverTimer);
+    if (row === hoverRow && hoverBar && hoverBar.classList.contains('on')) return;
+    hoverTimer = setTimeout(function(){ showHoverBar(row); }, 130);
+  });
+  document.addEventListener('mouseout', function(e){
+    if (hoverPrefs().trigger !== 'hover') return;
+    var to = e.relatedTarget;
+    if (to && hoverBar && hoverBar.contains && hoverBar.contains(to)) return;
+    if (to && bubbleAncestor(to)) return;      // 还在同一个气泡内部移动
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(hideHoverBar, 200);
+  });
+  document.addEventListener('click', function(e){
+    if (hoverPrefs().trigger !== 'click') return;
+    if (hoverBar && hoverBar.contains && hoverBar.contains(e.target)) return;
+    var row = hoverTarget(e.target, e.clientX, e.clientY);
+    if (!row){ hideHoverBar(); return; }
+    showHoverBar(row, e);
+  });
+  if (window.addEventListener){
+    window.addEventListener('scroll', function(){ hideHoverBar(); }, {passive: true});
+  }
+  window.WX_REFRESH_HOVER = function(){ hideHoverBar(); hoverRow = null; };
+
+  function recordOf(row){
+    if (!row) return null;
+    var dk = row.getAttribute('data-d') || '';
+    var ri = parseInt(row.getAttribute('data-i') || '-1', 10);
+    if (ri < 0) return null;
+    if (MODE === 'continuous'){
+      var arr = dayData[dk];
+      if (arr && arr[ri]) return arr[ri];
+      return null;
+    }
+    if (cur && cur[ri]) return cur[ri];
+    if (DATA && DATA[ri]) return DATA[ri];
+    return null;
+  }
+
+  function doHoverAction(act, row){
+    var rec = recordOf(row);
+    if (act === 'quote'){
+      showQuotedBy(row.getAttribute('data-sid') || (rec && rec.sid) || '');
+      return;
+    }
+    if (act === 'detail'){
+      showDetail(rec, row);
+      return;
+    }
+  }
+
+  // ---------------- 被引：谁引用了这条消息 ----------------
+  var quotesPromise = null;
+  function ensureQuotes(){
+    if (window.WX_QUOTES) return Promise.resolve(window.WX_QUOTES);
+    if (quotesPromise) return quotesPromise;
+    quotesPromise = new Promise(function(res){
+      var s = document.createElement('script');
+      s.src = META.quotesfile || 'quotes.js';
+      s.async = true;
+      s.onload = function(){ res(window.WX_QUOTES || {}); };
+      s.onerror = function(){ res(null); };
+      (document.head || document.body || document.documentElement).appendChild(s);
+    });
+    return quotesPromise;
+  }
+  function jumpToEntry(dk, idx){
+    hideBack();
+    idx = parseInt(idx, 10);
+    if (isNaN(idx)) idx = -1;
+    if (MODE === 'continuous'){
+      if (dk && dayIndexOf(dk) >= 0 && idx >= 0){ revealDayKey(dk, idx); return; }
+      if (idx >= 0 && dayData[dk] && dayData[dk][idx]){ revealDayKey(dk, idx); return; }
+      info('这条消息不在导出范围内');
+      return;
+    }
+    if (idx >= 0) revealLocal(idx);
+  }
+  function renderHitList(title, entries, emptyText){
+    if (!results) return;
+    results.innerHTML = '';
+    var head = el('div', 'rh');
+    var b = document.createElement('b');
+    b.textContent = title;
+    head.appendChild(b);
+    var span = document.createElement('span');
+    span.textContent = (entries && entries.length)
+      ? ('共 ' + fmtCount(entries.length) + ' 条') : (emptyText || '0 条');
+    head.appendChild(span);
+    var cl = el('button', 'btn');
+    cl.textContent = '关闭';
+    cl.addEventListener('click', function(){ closeResults(); });
+    head.appendChild(cl);
+    results.appendChild(head);
+    for (var i = 0; i < (entries || []).length; i++){
+      (function(en){
+        var r = el('div', 'ri');
+        var meta = el('div', 'rm');
+        var who = en[2] || '（未知）';
+        var tm = (typeof window.WX_FMT_TIME === 'function' && en[3])
+          ? window.WX_FMT_TIME(en[3]) : '';
+        meta.textContent = who + (tm ? ' · ' + tm : '')
+          + (en[0] ? ' · ' + dayLabelOf(en[0]) : '');
+        var tx = el('div', 'rtx');
+        tx.textContent = en[4] || '';
+        r.appendChild(meta);
+        r.appendChild(tx);
+        r.addEventListener('click', function(){
+          closeResults();
+          jumpToEntry(en[0], en[1]);
+        });
+        results.appendChild(r);
+      })(entries[i]);
+    }
+    openResults();
+  }
+  function showQuotedBy(sid){
+    sid = String(sid || '');
+    if (!sid){ info('这条消息没有服务器消息号，无法查引用'); return; }
+    info('正在查引用…');
+    ensureQuotes().then(function(map){
+      if (!map){ info('没有 quotes.js（这个导出没生成引用索引）'); return; }
+      var list = (map[sid] || []).filter(function(entry){
+        return window.WX_SHOW_REVOKED || !entry[5];
+      });
+      info('被引用 ' + list.length + ' 次');
+      renderHitList('被引用这条消息的消息', list,
+                    '没有消息引用这条（同一条消息被转发出去不算）');
+    });
+  }
+
+  // ---------------- 详细信息：这条消息的原始导出信息 ----------------
+  var DETAIL_ORDER = ['lid', 'sid', 'lt', 'base', 'sub', 'ss', 'ts', 'snd', 'usr', 'k', 'at',
+                      'dur', 'sz', 'md5', 'img', 'full', 'vid', 'poster', 'voice', 'stk', 'file',
+                      'thumb', 'miss', 'live', 'hbtitle', 'hbopen', 'hblink', 'hbbg', 'hbbgurl',
+                      'hbsendid', 'ncname', 'ncalias', 'ncuser', 'ncavatar',
+                      'ref', 'fwd', 'rec', 'text', 'tr', 'raw'];
+  var DETAIL_LABEL = {
+    lid: '本地消息号（local_id）', sid: '服务器消息号（server_id）',
+    lt: 'local_type（原始 64 位）', base: '基础类型', sub: '子类型',
+    ss: 'sort_seq（毫秒时间戳）', ts: '发送时间（unix 秒）', snd: '发送者', usr: '发送者 wxid',
+    k: '消息类别', at: 'appmsg 类型', dur: '时长（毫秒）', sz: '媒体文件字节数',
+    md5: '媒体 md5', img: '图片文件', full: '原图文件', vid: '视频文件', poster: '视频封面',
+    voice: '语音文件', stk: '表情文件', file: '聊天附件', thumb: '只有缩略图',
+    miss: '本机没有', live: '实况信息', ref: '引用的消息', fwd: '转发的聊天记录',
+    rec: '撤回后恢复', text: '正文', tr: '语音转文字', raw: '原始内容（数据保留）',
+    hbtitle: '红包祝福语', hbopen: '红包已开封', hblink: '红包链接',
+    hbbg: '红包背景图片（本地导出）', hbbgurl: '红包背景图片（原始链接）',
+    hbsendid: '红包 sendid', ncname: '名片昵称', ncalias: '名片微信号',
+    ncuser: '名片原始 username', ncavatar: '名片头像'
+  };
+  var MEDIA_KEYS = {img: 1, full: 1, vid: 1, poster: 1, voice: 1, stk: 1, file: 1,
+                    hbbg: 1, ncavatar: 1, hblink: 1, hbbgurl: 1};
+  function fmtBytes(n){
+    n = parseInt(n, 10) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1024 / 1024).toFixed(2) + ' MB';
+  }
+  function detailCell(key, val){
+    var td = el('td');
+    if (val === undefined || val === null) return td;
+    if (key === 'ts' || key === 'ss'){
+      var sec = parseInt(val, 10) || 0;
+      if (key === 'ss') sec = Math.floor(sec / 1000);
+      td.textContent = (window.WX_FMT_TIME ? window.WX_FMT_TIME(sec) : '')
+        + '（' + String(val) + '）';
+      return td;
+    }
+    if (key === 'sz'){ td.textContent = fmtBytes(val); return td; }
+    if (key === 'hbopen'){ td.textContent = (parseInt(val, 10) ? '是' : '否'); return td; }
+    var address = String(val).replace(/[\u0000-\u0020]+/g, '');
+    if (MEDIA_KEYS[key] && (!/^[a-z][a-z0-9+.-]*:/i.test(address)
+        || /^(?:https?|weixin|wxpay):\/\//i.test(address))){
+      var a = document.createElement('a');
+      a.href = String(val).trim();
+      a.target = '_blank';
+      a.rel = 'noreferrer';
+      a.textContent = String(val);
+      td.appendChild(a);
+      return td;
+    }
+    if (key === 'thumb' || key === 'rec' || key === 'miss'){
+      td.textContent = (key === 'miss') ? String(val) : '是';
+      return td;
+    }
+    if (typeof val === 'object'){
+      td.textContent = JSON.stringify(val, null, 1);
+      return td;
+    }
+    td.textContent = String(val);
+    return td;
+  }
+  function showDetail(rec, row){
+    if (!detailBox) return;
+    if (detailTitle) detailTitle.textContent = '详细信息';
+    if (!detailBody) { detailBox.classList.add('on'); return; }
+    detailBody.innerHTML = '';
+    var o = (rec && rec.o && typeof rec.o === 'object') ? rec.o : {};
+    var table = el('table', 'dtab');
+    var shown = 0;
+    function addRow(key, val, label){
+      if (val === undefined || val === null || val === '') return;
+      var tr = el('tr');
+      var th = document.createElement('th');
+      th.textContent = label || DETAIL_LABEL[key] || key;
+      tr.appendChild(th);
+      tr.appendChild(detailCell(key, val));
+      table.appendChild(tr);
+      shown++;
+    }
+    // 先补上页面本身就知道的字段（老导出没有 o 时也有内容看）
+    var merged = {};
+    for (var k in o){ if (Object.prototype.hasOwnProperty.call(o, k)) merged[k] = o[k]; }
+    if (merged.ts === undefined && rec) merged.ts = rec.t;
+    if (merged.sid === undefined && rec && rec.sid) merged.sid = rec.sid;
+    if (merged.k === undefined && rec && rec.k) merged.k = rec.k;
+    if (rec && rec.d) addRow('d', rec.d, '日期分隔');
+    for (var i = 0; i < DETAIL_ORDER.length; i++){
+      var key = DETAIL_ORDER[i];
+      addRow(key, merged[key]);
+    }
+    // o 里还有没列到的键（以后新增字段）也照实显示
+    for (var k2 in merged){
+      if (DETAIL_ORDER.indexOf(k2) >= 0) continue;
+      addRow(k2, merged[k2], k2);
+    }
+    detailBody.appendChild(table);
+    if (!shown){
+      var e = el('div', 'empty');
+      e.textContent = '这条消息没有可显示的额外信息';
+      detailBody.appendChild(e);
+    }
+    detailBox.classList.add('on');
+  }
+  if (detailBox){
+    detailBox.addEventListener('click', function(e){
+      if (e.target === detailBox) detailBox.classList.remove('on');
+    });
+    var detailClose = document.getElementById('detailClose');
+    if (detailClose){
+      detailClose.addEventListener('click', function(){ detailBox.classList.remove('on'); });
+    }
+  } else if (detailBody){ /* 兼容旧页面 */ }
+
+  // ---- 语音：一个共享 audio 元素 + 自己画的进度条 / 最右侧灰色时长 ----
+  var nowBox = null, dragBox = null, dragId = null;
+  var HAS_POINTER = (typeof window.PointerEvent !== 'undefined')
+      || (typeof document !== 'undefined' && 'onpointerdown' in document)
+      || (typeof window !== 'undefined' && 'onpointerdown' in window);
+  function voiceBox(target){
+    return nearest(target, 'voice');
+  }
+  function paint(boxEl){
+    if (!boxEl || !audio) return;
+    var fill = boxEl.querySelector('.vfill');
+    var knob = boxEl.querySelector('.vknob');
+    var dur = audio.duration;
+    if (!isFinite(dur) || dur <= 0) dur = parseFloat(boxEl.getAttribute('data-dur') || '0') || 0;
+    var pct = dur ? Math.min(1, Math.max(0, (audio.currentTime || 0) / dur)) : 0;
+    if (fill) fill.style.width = (pct * 100) + '%';
+    if (knob) knob.style.left = (pct * 100) + '%';
+  }
+  function setPlayIcon(boxEl, playing){
+    var b = boxEl && boxEl.querySelector('.vplay');
+    if (b) b.innerHTML = playing ? '&#10073;&#10073;' : '&#9654;';
+  }
+  function stopOthers(exceptBox){
+    if (nowBox && nowBox !== exceptBox) setPlayIcon(nowBox, false);
+  }
+  function playVoice(boxEl){
+    if (!audio || !boxEl) return;
+    var src = boxEl.getAttribute('data-src');
+    if (!src) return;
+    if (nowBox === boxEl && !audio.paused){
+      audio.pause();
+      setPlayIcon(boxEl, false);
+      return;
+    }
+    stopOthers(boxEl);
+    if (audio.getAttribute('src') !== src){
+      audio.setAttribute('src', src);
+      audio.currentTime = 0;
+    }
+    nowBox = boxEl;
+    var p = audio.play();
+    if (p && p.catch) p.catch(function(){ setPlayIcon(boxEl, false); });
+    setPlayIcon(boxEl, true);
+  }
+  if (audio){
+    audio.addEventListener('timeupdate', function(){ paint(nowBox); });
+    audio.addEventListener('ended', function(){ if (nowBox) setPlayIcon(nowBox, false); });
+    audio.addEventListener('error', function(){ if (nowBox) setPlayIcon(nowBox, false); });
+  }
+  function seekVoice(boxEl, clientX){
+    if (!audio || !boxEl) return;
+    var track = boxEl.querySelector('.vtrack');
+    if (!track || !track.getBoundingClientRect) return;
+    var r = track.getBoundingClientRect();
+    var pct = r.width ? Math.min(1, Math.max(0, (clientX - r.left) / r.width)) : 0;
+    var dur = audio.duration;
+    if (!isFinite(dur) || dur <= 0) dur = parseFloat(boxEl.getAttribute('data-dur') || '0') || 0;
+    if (dur > 0){
+      try { audio.currentTime = pct * dur; } catch (e) {}
+      paint(boxEl);
+    }
+  }
+  // 拖动进度条：用 Pointer Events + setPointerCapture，指针在哪进度就跟到哪，
+  // 不会再出现“禁止拖动”的鼠标指针（以前 mousedown/mousemove 会触发浏览器
+  // 原生的文字选择/拖拽，浏览器给的是 not-allowed 光标，进度要等松手才跳）。
+  function beginVoiceDrag(e, track){
+    var vb = voiceBox(track);
+    if (!vb) return;
+    e.preventDefault();
+    dragBox = vb;
+    dragId = (e.pointerId === undefined) ? null : e.pointerId;
+    if (vb.classList) vb.classList.add('drag');
+    try {
+      if (track.setPointerCapture && dragId !== null) track.setPointerCapture(dragId);
+    } catch (err) {}
+    seekVoice(vb, e.clientX);
+  }
+  function endVoiceDrag(){
+    if (dragBox && dragBox.classList) dragBox.classList.remove('drag');
+    dragBox = null;
+    dragId = null;
+  }
+  list.addEventListener('pointerdown', function(e){
+    if (e.button !== undefined && e.button !== 0) return;
+    var track = nearest(e.target, 'vtrack');
+    if (!track) return;
+    beginVoiceDrag(e, track);
+  });
+  if (!HAS_POINTER){
+    list.addEventListener('mousedown', function(e){
+      if (e.button !== undefined && e.button !== 0) return;
+      var track = nearest(e.target, 'vtrack');
+      if (!track) return;
+      beginVoiceDrag(e, track);
+    });
+  }
+  document.addEventListener('pointermove', function(e){
+    if (!dragBox) return;
+    if (dragId !== null && e.pointerId !== undefined && e.pointerId !== dragId) return;
+    seekVoice(dragBox, e.clientX);
+  });
+  document.addEventListener('pointerup', function(){ endVoiceDrag(); });
+  document.addEventListener('pointercancel', function(){ endVoiceDrag(); });
+  document.addEventListener('mousemove', function(e){
+    if (dragBox && dragId === null) seekVoice(dragBox, e.clientX);
+  });
+  document.addEventListener('mouseup', function(){ if (dragId === null) endVoiceDrag(); });
+  document.addEventListener('selectstart', function(e){
+    if (dragBox) e.preventDefault();
+  });
+  document.addEventListener('dragstart', function(e){
+    if (dragBox) e.preventDefault();
+  });
+
+  // ======================= 点击事件（引用 / 语音 / 转发） =======================
+  list.addEventListener('click', function(e){
+    var t = e.target;
+    if (!t || (t.nodeType !== 1)) return;
+    var qbox = nearest(t, 'quote');
+    if (qbox){
+      e.preventDefault();
+      jumpToRef(qbox.getAttribute('data-ref'), qbox.getAttribute('data-refday'),
+                qbox.getAttribute('data-refi'), hoverRowOf(qbox));
+      return;
+    }
+    var sub = nearest(t, 'fwd-sub');
+    if (sub && sub._wxRec){ e.preventDefault(); openFwdData(sub._wxRec); return; }
+    var card = nearest(t, 'fwd');
+    if (card){ e.preventDefault(); openFwd(card); return; }
+    if (t.classList && t.classList.contains('vplay')){ playVoice(voiceBox(t)); return; }
+  });
+  list.addEventListener('keydown', function(e){
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var qbox = nearest(e.target, 'quote');
+    if (!qbox) return;
+    e.preventDefault();
+    jumpToRef(qbox.getAttribute('data-ref'), qbox.getAttribute('data-refday'),
+              qbox.getAttribute('data-refi'), hoverRowOf(qbox));
+  });
+  document.addEventListener('mousemove', function(e){
+    if (dragBox) seekVoice(dragBox, e.clientX);
+  });
+  document.addEventListener('mouseup', function(){ dragBox = null; });
+  document.addEventListener('touchmove', function(e){
+    if (dragBox && e.touches && e.touches[0]) seekVoice(dragBox, e.touches[0].clientX);
+  }, {passive: true});
+  document.addEventListener('touchend', function(){ dragBox = null; });
+
+  // ======================= 连续滚动模式 =======================
+  var dayData = {}, dayWait = {}, firstD = -1, lastD = -1, loading = false;
+
+  function dayIndexOf(key){
+    for (var i = 0; i < DAYS.length; i++) if (DAYS[i].key === key) return i;
+    return -1;
+  }
+  window.WX_DAY = function(key, recs){
+    dayData[key] = recs || [];
+    var ws = dayWait[key];
+    if (ws){ dayWait[key] = []; for (var i = 0; i < ws.length; i++) ws[i](); }
+  };
+  function loadDay(key){
+    if (dayData[key]) return Promise.resolve(dayData[key]);
+    return new Promise(function(res){
+      var w = dayWait[key] || (dayWait[key] = []);
+      w.push(function(){ res(dayData[key] || []); });
+      if (w.length > 1) return;
+      var s = document.createElement('script');
+      s.src = (META.daydir || 'days/') + key + '.js';
+      s.async = true;
+      s.onerror = function(){
+        if (!dayData[key]){
+          dayData[key] = [];
+          var ws = dayWait[key] || []; dayWait[key] = [];
+          for (var i = 0; i < ws.length; i++) ws[i]();
+        }
+      };
+      (document.head || document.body || document.documentElement).appendChild(s);
+    });
+  }
+
+  function isRevoked(rec){
+    return rec && (rec.r || rec.k === 'revoked' || (rec.o && rec.o.rec));
+  }
+  function makeRow(rec, i, dayKey){
+    var w = document.createElement('div');
+    w.innerHTML = rec.h || '';
+    var node;
+    if (w.children && w.children.length > 1){
+      node = el('div', 'multi');
+      while (w.firstChild) node.appendChild(w.firstChild);
+    } else {
+      node = w.firstElementChild || el('div');
+    }
+    try { if (rec.id) node.id = rec.id; } catch (e) {}
+    node.setAttribute('data-t', String(rec.t || 0));
+    node.setAttribute('data-d', dayKey || '');
+    node.setAttribute('data-i', String(i));
+    if (isRevoked(rec)) node.classList.add('revoked-row');
+    if (rec.sid) node.setAttribute('data-sid', rec.sid);
+    if (rec.s) node.setAttribute('data-me', '1');
+    if (rec.u) node.setAttribute('data-sender', rec.u);
+    if (rec.sn) node.setAttribute('data-sname', rec.sn);
+    styleRowPerspective(node);
+    postProcess(node);
+    return node;
+  }
+
+  function buildDayBlock(di){
+    var d = DAYS[di] || {};
+    var recs = dayData[d.key] || [];
+    var frag = document.createDocumentFragment();
+    var head = el('div', 'day');
+    head.textContent = d.label || d.key || '';
+    frag.appendChild(head);
+    for (var i = 0; i < recs.length; i++) frag.appendChild(makeRow(recs[i], i, d.key));
+    return frag;
+  }
+
+  function resetList(){
+    list.innerHTML = '';
+    firstD = -1; lastD = -1;
+    TIME_CTX = {t: 0, day: ''};
+  }
+
+  function appendDay(di){
+    if (di < 0 || di >= DAYS.length) return Promise.resolve(false);
+    return loadDay(DAYS[di].key).then(function(){
+      list.appendChild(buildDayBlock(di));
+      var rows = rowsIn(list);
+      markRange(rows, TIME_CTX);
+      lastD = di;
+      if (firstD < 0) firstD = di;
+      return true;
+    });
+  }
+  function prependDay(di){
+    if (di < 0 || di >= DAYS.length) return Promise.resolve(false);
+    return loadDay(DAYS[di].key).then(function(){
+      var frag = buildDayBlock(di);
+      var h0 = (document.body && document.body.scrollHeight) || 0;
+      if (list.firstChild) list.insertBefore(frag, list.firstChild);
+      else list.appendChild(frag);
+      if (firstD < 0) lastD = di;
+      firstD = di;
+      var h1 = (document.body && document.body.scrollHeight) || 0;
+      if (h1 > h0 && window.scrollBy) window.scrollBy(0, h1 - h0);
+      window.WX_APPLY_TIMES();
+      return true;
+    });
+  }
+
+  function fillViewport(){
+    if (loading || lastD < 0) return Promise.resolve();
+    var h = (document.body && document.body.scrollHeight) || 0;
+    var room = h - ((window.scrollY || 0) + (window.innerHeight || 900)) < 700;
+    if (!room || lastD + 1 >= DAYS.length) return Promise.resolve();
+    loading = true;
+    return appendDay(lastD + 1).then(function(){ loading = false; return fillViewport(); });
+  }
+
+  function rowAt(di, ri){
+    var key = DAYS[di] && DAYS[di].key;
+    if (!key) return null;
+    var rows = rowsIn(list);
+    for (var i = 0; i < rows.length; i++){
+      if (rows[i].getAttribute('data-d') === key
+          && String(rows[i].getAttribute('data-i')) === String(ri)) return rows[i];
+    }
+    return null;
+  }
+  function rowBySid(sid){
+    if (!sid) return null;
+    var rows = rowsIn(list);
+    for (var i = 0; i < rows.length; i++){
+      if (rows[i].getAttribute('data-sid') === String(sid)) return rows[i];
+    }
+    return null;
+  }
+
+  function revealDayKey(key, ri, sid){
+    var di = dayIndexOf(key);
+    if (di < 0) return Promise.resolve(false);
+    if (firstD === di && lastD === di && dayData[key]){
+      var cur = (ri >= 0) ? rowAt(di, ri) : rowBySid(sid);
+      if (cur) return scrollThenHighlight(cur);
+    }
+    resetList();
+    // 先把前一天也铺上：跳转目标经常在当天很靠前的位置，只渲染当天会让目标
+    // 落在页面最顶部，顶部哨兵一触发就 prepend 前一天、页面跟着抖。
+    var start = di > 0 ? di - 1 : di;
+    return appendDay(start).then(function(){
+      if (start === di) return true;
+      return appendDay(di);
+    }).then(function(){
+      var node = (ri >= 0) ? rowAt(di, ri) : null;
+      if (!node) node = rowBySid(sid);
+      if (node) return scrollThenHighlight(node);
+      return false;
+    });
+  }
+
+  var ioTop = null, ioBot = null;
+  function startObservers(){
+    if (typeof IntersectionObserver !== 'function') return;
+    ioTop = new IntersectionObserver(function(entries){
+      if (!entries[0] || !entries[0].isIntersecting) return;
+      if (firstD > 0 && !loading){ loading = true; prependDay(firstD - 1).then(function(){ loading = false; }); }
+    }, {rootMargin: '600px 0px'});
+    ioBot = new IntersectionObserver(function(entries){
+      if (!entries[0] || !entries[0].isIntersecting) return;
+      fillViewport();
+    }, {rootMargin: '700px 0px'});
+    if (topSentinel) ioTop.observe(topSentinel);
+    if (botSentinel) ioBot.observe(botSentinel);
+    if (typeof window.addEventListener === 'function'){
+      window.addEventListener('scroll', function(){ fillViewport(); }, {passive: true});
+    }
+  }
+
+  // ======================= 单页 / 按天模式 =======================
+  var cur = DATA, els = [], rendered = 0, lastDay = '', gen = 0, seekSeq = 0;
+
+  function renderBatchLocal(){
+    if (rendered >= cur.length) return;
+    var end = Math.min(rendered + BATCH, cur.length);
+    var frag = document.createDocumentFragment();
+    for (var i = rendered; i < end; i++){
+      var it = cur[i];
+      if (it.d && it.d !== lastDay){
+        var d = el('div', 'day');
+        d.textContent = it.d;
+        frag.appendChild(d);
+        lastDay = it.d;
+      }
+      var node = makeRow(it, i, it.dk || '');
+      markRow(node, TIME_CTX);
+      frag.appendChild(node);
+      els[i] = node;
+    }
+    list.appendChild(frag);
+    rendered = end;
+  }
+  function ensureRenderedLocal(idx, generation, onProgress){
+    return new Promise(function(resolve){
+      function tick(){
+        if (generation !== gen || rendered > idx || rendered >= cur.length){ resolve(); return; }
+        for (var n = 0; n < 16 && rendered <= idx && rendered < cur.length; n++) renderBatchLocal();
+        if (onProgress) onProgress(rendered, cur.length);
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tick);
+        else setTimeout(tick, 0);
+      }
+      tick();
+    });
+  }
+  function revealLocal(idx, onProgress){
+    if (idx < 0 || idx >= cur.length) return Promise.resolve(false);
+    var generation = gen;
+    var seekId = ++seekSeq;
+    return ensureRenderedLocal(idx, generation, onProgress).then(function(){
+      if (generation !== gen || seekId !== seekSeq) return false;
+      return scrollThenHighlight(els[idx]);
+    });
+  }
+  function firstIndexAtOrAfter(ts){
+    var lo = 0, hi = cur.length - 1, ans = -1;
+    while (lo <= hi){
+      var mid = (lo + hi) >> 1;
+      if ((cur[mid].t || 0) >= ts){ ans = mid; hi = mid - 1; } else { lo = mid + 1; }
+    }
+    return ans;
+  }
+  function findIndexByRef(ref, src){
+    src = src || cur;
+    ref = String(ref || '');
+    if (!ref) return -1;
+    for (var i = 0; i < src.length; i++){
+      if (String(src[i].sid || '') !== ref) continue;
+      var k = src[i].k || '';
+      if (k !== 'system' && k !== 'revoked') return i;
+    }
+    for (var j = 0; j < src.length; j++){
+      if (String(src[j].sid || '') === ref) return j;
+    }
+    return -1;
+  }
+
+  var searchTimer = null;
+  function applyFilter(kw){
+    kw = (kw || '').trim().toLowerCase();
+    gen += 1;
+    seekSeq += 1;
+    els = [];
+    rendered = 0;
+    lastDay = '';
+    TIME_CTX = {t: 0, day: ''};
+    list.innerHTML = '';
+    if (!kw){
+      cur = DATA;
+    } else {
+      var words = kw.split(/\s+/), out = [];
+      for (var i = 0; i < DATA.length; i++){
+        var x = DATA[i].x || '';
+        var ok = true;
+        for (var w = 0; w < words.length; w++){
+          if (words[w] && x.indexOf(words[w]) < 0){ ok = false; break; }
+        }
+        if (ok) out.push(DATA[i]);
+      }
+      cur = out;
+    }
+    if (hit){
+      hit.textContent = kw ? ('匹配 ' + fmtCount(cur.length) + ' 条')
+                           : ('共 ' + fmtCount(cur.length) + ' 条');
+    }
+    if (!cur.length){
+      list.innerHTML = '<div class="empty">没有匹配的消息</div>';
+      return;
+    }
+    renderBatchLocal();
+    renderBatchLocal();
+    if (window.scrollY > 0) window.scrollTo(0, 0);
+  }
+
+  function info(msg){
+    if (hit) hit.textContent = msg;
+  }
+
+  // ======================= 引用跳转 + 「回到引用」 =======================
+  var backBtn = document.getElementById('backref');
+  var backState = null;
+
+  function originSnapshot(row){
+    var snap = {y: (window.scrollY || 0), day: '', i: '', sid: '', el: row || null};
+    if (row && row.getAttribute){
+      snap.day = row.getAttribute('data-d') || '';
+      snap.i = row.getAttribute('data-i') || '';
+      snap.sid = row.getAttribute('data-sid') || '';
+    }
+    return snap;
+  }
+  function originRow(snap){
+    if (!snap) return null;
+    if (snap.el && snap.el.isConnected) return snap.el;   // 原行还在 DOM 里：直接复用
+    if (MODE === 'continuous'){
+      var di = dayIndexOf(snap.day);
+      if (di >= 0){
+        var r = rowAt(di, parseInt(snap.i, 10));
+        if (r) return r;
+      }
+      return snap.sid ? rowBySid(snap.sid) : null;
+    }
+    var idx = parseInt(snap.i, 10);
+    if (isFinite(idx) && idx >= 0 && els[idx]) return els[idx];
+    if (snap.sid){
+      var hit = findIndexByRef(snap.sid, cur);
+      if (hit >= 0 && els[hit]) return els[hit];
+    }
+    return null;
+  }
+  function hideBack(){
+    backState = null;
+    if (backBtn) backBtn.classList.remove('on');
+  }
+  function checkBack(){
+    if (!backState || !backBtn) return;
+    var row = originRow(backState);
+    if (!row) return;              // 原来那天还没渲染出来 → 按钮先留着
+    var r = row.getBoundingClientRect();
+    var vh = window.innerHeight || 800;
+    // 页面自己滚回了原来那一行（或用户手动滚回）：按钮没用了，自动消失
+    if (r.bottom > 56 && r.top < vh - 20) hideBack();
+  }
+  function showBack(snap){
+    backState = snap;
+    if (backBtn) backBtn.classList.add('on');
+    setTimeout(checkBack, 0);
+  }
+  if (backBtn){
+    backBtn.addEventListener('click', function(){
+      var snap = backState;
+      hideBack();
+      if (!snap) return;
+      if (MODE === 'continuous'){
+        if (snap.day && dayIndexOf(snap.day) >= 0){
+          revealDayKey(snap.day, parseInt(snap.i, 10), snap.sid);
+          return;
+        }
+      } else {
+        var idx = parseInt(snap.i, 10);
+        if (isFinite(idx) && idx >= 0){ revealLocal(idx); return; }
+      }
+      if (window.scrollTo) window.scrollTo(0, snap.y || 0);
+    });
+  }
+  if (window.addEventListener){
+    window.addEventListener('scroll', checkBack, {passive: true});
+    window.addEventListener('resize', checkBack, {passive: true});
+  }
+
+  function jumpToRef(ref, refday, refi, origin){
+    ref = String(ref || '');
+    var snap = originSnapshot(origin);
+    var i = (refi === null || refi === undefined || refi === '') ? -1 : parseInt(refi, 10);
+    if (isNaN(i)) i = -1;
+    if (MODE === 'continuous'){
+      if (refday && dayIndexOf(refday) >= 0){
+        revealDayKey(refday, i, ref).then(function(ok){ if (ok) showBack(snap); });
+        return true;
+      }
+      var row = rowBySid(ref);
+      if (row){ scrollThenHighlight(row); showBack(snap); return true; }
+      info('引用的消息不在导出范围内');
+      return false;
+    }
+    var idx = findIndexByRef(ref, cur);
+    if (idx < 0 && cur !== DATA){
+      idx = findIndexByRef(ref, DATA);
+      if (idx >= 0 && q){ q.value = ''; applyFilter(''); }
+    }
+    if (idx >= 0){
+      revealLocal(idx).then(function(ok){ if (ok) showBack(snap); });
+      return true;
+    }
+    info('引用的消息不在导出范围内');
+    return false;
+  }
+  window.WX_JUMP_REF = jumpToRef;
+
+  // ======================= 全部记录搜索（连续模式） =======================
+  var searchWaiters = [], searchLoading = false, hits = [], searchRequest = 0;
+
+  function fireSearchWaiters(){
+    var ws = searchWaiters;
+    searchWaiters = [];
+    searchLoading = false;
+    for (var i = 0; i < ws.length; i++) ws[i]();
+  }
+  function ensureSearch(){
+    if (window.WX_SEARCH) return Promise.resolve(window.WX_SEARCH);
+    if (META.search === false) return Promise.resolve(null);
+    return new Promise(function(res){
+      searchWaiters.push(function(){ res(window.WX_SEARCH || null); });
+      if (searchLoading) return;
+      searchLoading = true;
+      var s = document.createElement('script');
+      s.src = META.searchfile || 'search.js';
+      s.async = true;
+      s.onload = fireSearchWaiters;
+      s.onerror = function(){ window.WX_SEARCH = null; fireSearchWaiters(); };
+      (document.head || document.body || document.documentElement).appendChild(s);
+    });
+  }
+  function dayLabelOf(key){
+    var i = dayIndexOf(key);
+    if (i >= 0) return DAYS[i].label || key;
+    return key;
+  }
+  function timeOf(key, idx){
+    var d = dayData[key];
+    if (!d || !d[idx]) return '';
+    var t = d[idx].t || 0;
+    var dt = new Date(t * 1000);
+    if (isNaN(dt.getTime())) return '';
+    return ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2)
+         + ':' + ('0' + dt.getSeconds()).slice(-2);
+  }
+  function escHtml(s){
+    return String(s || '').replace(/[&<>"]/g, function(c){
+      return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c];
+    });
+  }
+  function markSnippet(text, kw){
+    var raw = String(text || '');
+    var out = escHtml(raw);
+    var words = (kw || '').toLowerCase().split(/\s+/).filter(Boolean);
+    for (var i = 0; i < words.length; i++){
+      var re = new RegExp('(' + escHtml(words[i]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+      out = out.replace(re, '<em>$1</em>');
+    }
+    return out;
+  }
+  function positionResults(){
+    if (!results) return;
+    var header = document.querySelector ? document.querySelector('header') : null;
+    var top = 120;
+    if (header && header.getBoundingClientRect) {
+      var rect = header.getBoundingClientRect();
+      if (rect && isFinite(rect.bottom)) top = Math.max(8, rect.bottom + 6);
+    }
+    if (results.style && results.style.setProperty){
+      results.style.setProperty('--results-top', top + 'px');
+    } else if (results.style) {
+      results.style.top = top + 'px';
+    }
+  }
+  function openResults(){
+    if (!results) return;
+    positionResults();
+    results.classList.add('on');
+  }
+  function searchPlaceholder(text){
+    if (!results) return;
+    var existing = results.querySelector ? results.querySelector('.rh') : null;
+    if (existing && results.getAttribute && results.getAttribute('data-wait') === '1'){
+      var span = existing.querySelector ? existing.querySelector('span') : null;
+      if (span) { span.textContent = text || '正在搜索…'; return; }
+    }
+    results.innerHTML = '';
+    var head = el('div', 'rh');
+    var b = document.createElement('b');
+    b.textContent = '搜索结果';
+    head.appendChild(b);
+    var span = document.createElement('span');
+    span.textContent = text || '正在搜索…';
+    head.appendChild(span);
+    var cl = el('button', 'btn');
+    cl.textContent = '关闭';
+    cl.addEventListener('click', function(){ closeResults(); });
+    head.appendChild(cl);
+    results.appendChild(head);
+    results.setAttribute('data-wait', '1');
+    openResults();
+  }
+  function closeResults(){
+    if (results) results.classList.remove('on');
+  }
+  function ensureSearchOpen(){
+    if (!results) return;
+    if (!results.children || !results.children.length){
+      searchPlaceholder((q && (q.value || '').trim()) ? '正在搜索…' : '输入关键词开始搜索');
+    }
+    openResults();
+  }
+  function sortedHits(){
+    var arr = hits.slice();
+    arr.sort(function(a, b){
+      var da = String((a && a[0]) || ''), db = String((b && b[0]) || '');
+      var d = da < db ? -1 : (da > db ? 1 : 0);
+      if (!d) d = (parseInt(a && a[1], 10) || 0) - (parseInt(b && b[1], 10) || 0);
+      return searchDesc ? -d : d;
+    });
+    return arr;
+  }
+  function makeHitRow(hitItem, kw){
+    var r = el('div', 'ri');
+    var meta = el('div', 'rm');
+    meta.textContent = dayLabelOf(hitItem[0]);
+    var tx = el('div', 'rtx');
+    tx.innerHTML = markSnippet(hitItem[2], kw);
+    r.appendChild(meta);
+    r.appendChild(tx);
+    r.addEventListener('click', function(){
+      var all = results.querySelectorAll ? results.querySelectorAll('.ri') : [];
+      for (var k = 0; k < all.length; k++) all[k].classList.remove('on');
+      r.classList.add('on');
+      closeResults();
+      if (MODE === 'continuous') revealDayKey(hitItem[0], hitItem[1]);
+      else revealLocal(hitItem[1]);
+    });
+    return r;
+  }
+  function appendHits(kw, n){
+    if (!results || hitShown >= hitRows.length) return;
+    var end = Math.min(hitRows.length, hitShown + (n || HIT_CHUNK));
+    var frag = document.createDocumentFragment();
+    for (var i = hitShown; i < end; i++) frag.appendChild(makeHitRow(hitRows[i], kw));
+    results.appendChild(frag);
+    hitShown = end;
+  }
+  function fillResults(kw){
+    // 结果比面板矮时继续填，保证首屏不会只有一两行。
+    var guard = 0;
+    while (results && hitShown < hitRows.length && guard < 30){
+      if (results.scrollHeight > results.clientHeight + 80) break;
+      appendHits(kw, HIT_CHUNK);
+      guard++;
+    }
+  }
+  function renderResults(kw){
+    if (!results) return;
+    results.setAttribute('data-wait', '0');
+    hitKw = kw || '';
+    hitRows = sortedHits();
+    hitShown = 0;
+    results.innerHTML = '';
+    var head = el('div', 'rh');
+    var sortBtn = el('button', 'btn');
+    sortBtn.type = 'button';
+    sortBtn.textContent = searchDesc ? '日期 ↓' : '日期 ↑';
+    sortBtn.title = '点击切换搜索结果按日期升序 / 降序（搜索框保持显示）';
+    sortBtn.addEventListener('click', function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      searchDesc = !searchDesc;
+      var cur = hitKw || (q && (q.value || '').trim()) || '';
+      renderResults(cur);
+    });
+    head.appendChild(sortBtn);
+    var b = document.createElement('b');
+    b.textContent = '搜索结果';
+    head.appendChild(b);
+    var span = document.createElement('span');
+    span.textContent = '共 ' + fmtCount(hitRows.length) + ' 条'
+      + (searchDesc ? ' · 日期降序' : ' · 日期升序') + ' · 滚动加载';
+    head.appendChild(span);
+    var cl = el('button', 'btn');
+    cl.textContent = '关闭';
+    cl.addEventListener('click', function(){ closeResults(); });
+    head.appendChild(cl);
+    results.appendChild(head);
+    results.scrollTop = 0;
+    if (!hitBound){
+      hitBound = true;
+      results.addEventListener('scroll', function(){
+        if (hitShown >= hitRows.length) return;
+        if (results.scrollTop + results.clientHeight >= results.scrollHeight - 240){
+          appendHits(hitKw, HIT_CHUNK);
+        }
+      }, {passive: true});
+    }
+    appendHits(hitKw, HIT_CHUNK);
+    openResults();
+    fillResults(hitKw);
+  }
+  function runSearch(){
+    if (!q) return;
+    var request = ++searchRequest;
+    var kw = (q.value || '').trim().toLowerCase();
+    var fromKey = qFrom ? String(qFrom.value || '').replace(/-/g, '') : '';
+    var toKey = qTo ? String(qTo.value || '').replace(/-/g, '') : '';
+    if (!kw){
+      hits = [];
+      if (results){ results.innerHTML = ''; results.classList.remove('on'); }
+      if (hit) hit.textContent = '共 ' + fmtCount(META.total || DATA.length) + ' 条';
+      return;
+    }
+    var words = kw.split(/\s+/).filter(Boolean);
+    info('正在搜索全部聊天记录…');
+    searchPlaceholder('正在搜索…');
+    var source = MODE === 'continuous' ? ensureSearch() : Promise.resolve(
+      [{d: '', t: DATA.map(function(r){ return r.x; }),
+        s: DATA.map(function(r){ return r.sx; }), r: DATA.map(isRevoked)}]);
+    source.then(function(data){
+      if (request !== searchRequest) return;
+      if (!data){
+        info('没有搜索数据（这个导出没生成 search.js）');
+        searchPlaceholder('没有搜索数据（这个导出没生成 search.js）');
+        return;
+      }
+      var out = [];
+      for (var i = 0; i < data.length; i++){
+        var day = data[i];
+        if (fromKey && day.d && String(day.d) < fromKey) continue;
+        if (toKey && day.d && String(day.d) > toKey) continue;
+        var tx = day.t || [];
+        for (var j = 0; j < tx.length; j++){
+          if (!window.WX_SHOW_REVOKED && day.r && day.r[j]) continue;
+          if (!day.d && ((fromKey && DATA[j].dk < fromKey) || (toKey && DATA[j].dk > toKey))) continue;
+          var x = ((day.s && day.s[j]) || tx[j] || '').toLowerCase();
+          var ok = true;
+          for (var w = 0; w < words.length; w++){
+            if (x.indexOf(words[w]) < 0){ ok = false; break; }
+          }
+          if (ok) out.push([day.d || DATA[j].dk || '', j, tx[j] || '']);
+        }
+      }
+      hits = out;
+      info('匹配 ' + fmtCount(out.length) + ' 条');
+      renderResults(kw);
+    });
+  }
+
+  window.WX_REVOKED_CHANGED = function(){
+    if (q && q.value.trim() && results && results.classList.contains('on')) runSearch();
+    else closeResults();
+  };
+
+  // ======================= 时间跳转 =======================
+  function firstRowAtOrAfter(ts){
+    var rows = rowsIn(list);
+    for (var i = 0; i < rows.length; i++){
+      if (!window.WX_SHOW_REVOKED && rows[i].classList.contains('revoked-row')) continue;
+      var t = parseInt(rows[i].getAttribute('data-t') || '0', 10) || 0;
+      if (t >= ts) return rows[i];
+    }
+    return null;
+  }
+  function jumpTime(ts){
+    hideBack();
+    if (MODE === 'continuous'){
+      // 不要依赖“左侧日期列表”里有没有这一天：直接在 DAYS 的时间范围里找
+      // 第一条 t1 >= 目标时间的日期。这样选中的日期即使没有消息、或者落在
+      // 两段消息之间的空档，也会落到它后面最近的一条消息，而不是跳转失败。
+      var di = -1;
+      for (var i = 0; i < DAYS.length; i++){
+        var end = DAYS[i].t1 || DAYS[i].t0 || 0;
+        if (end && end >= ts){ di = i; break; }
+      }
+      if (di < 0){ info('所选时间之后没有消息'); return; }
+      var renderTarget = function(i){
+        if (i >= DAYS.length){ info('所选时间之后没有消息'); return; }
+        return appendDay(i).then(function(){
+          var row = firstRowAtOrAfter(ts);
+          if (row){ scrollThenHighlight(row); return; }
+          return renderTarget(i + 1);
+        });
+      };
+      if (firstD === di && lastD === di){
+        var row0 = firstRowAtOrAfter(ts);
+        if (row0){ scrollThenHighlight(row0); return; }
+      }
+      resetList();
+      var pre = di > 0 ? appendDay(di - 1) : Promise.resolve(true);
+      pre.then(function(){ renderTarget(di); });
+      return;
+    }
+    var idx = firstIndexAtOrAfter(ts);
+    if (!window.WX_SHOW_REVOKED){
+      while (idx >= 0 && idx < cur.length && isRevoked(cur[idx])) idx++;
+    }
+    if (idx < 0 || idx >= cur.length){ info('所选时间之后没有消息'); return; }
+    revealLocal(idx);
+  }
+  if (jumpBtn){
+    jumpBtn.addEventListener('click', function(){
+      if (!tq || !tq.value) return;
+      var parsed = new Date(tq.value);
+      if (isNaN(parsed.getTime())) return;
+      jumpTime(Math.floor(parsed.getTime() / 1000));
+    });
+  }
+
+  // ======================= 初始化 =======================
+  function hashInfo(){
+    var h = (location.hash || '').replace(/^#/, '');
+    if (!h) return null;
+    var m = /^d(\d{8})-(\d+)$/.exec(h);
+    if (m) return {day: m[1], idx: parseInt(m[2], 10)};
+    var local = /^i(\d+)$/.exec(h);
+    if (local) return {idx: Number(local[1])};
+    var m2 = /^s(.+)$/.exec(h);
+    if (m2) return {sid: m2[1]};
+    return null;
+  }
+  function revealHash(){
+    var h = hashInfo();
+    if (!h) return false;
+    if (MODE === 'continuous'){
+      if (h.day){ revealDayKey(h.day, h.idx); return true; }
+      if (h.sid){
+        var row = rowBySid(h.sid);
+        if (row){ scrollThenHighlight(row); return true; }
+      }
+      return false;
+    }
+    if (h.idx != null && h.idx < DATA.length){ revealLocal(h.idx); return true; }
+    if (h.sid){
+      var idx = findIndexByRef(h.sid);
+      if (idx >= 0){ revealLocal(idx); return true; }
+      info('引用的消息不在这一天的记录里');
+    }
+    return false;
+  }
+
+  window.addEventListener('hashchange', revealHash);
+  initPerspective();
+
+  if (MODE === 'continuous'){
+    startObservers();
+    if (qBtn) qBtn.addEventListener('click', runSearch);
+    if (qClear){
+      qClear.addEventListener('click', function(){
+        if (q) q.value = '';
+        if (qFrom) qFrom.value = '';
+        if (qTo) qTo.value = '';
+        hits = [];
+        if (results){ results.innerHTML = ''; results.setAttribute('data-wait', '0');
+          results.classList.remove('on'); }
+        if (hit) hit.textContent = '共 ' + fmtCount(META.total || 0) + ' 条';
+      });
+    }
+    if (q){
+      q.addEventListener('keydown', function(e){
+        if (e.key === 'Enter'){ e.preventDefault(); runSearch(); }
+        if (e.key === 'Escape'){ closeResults(); }
+      });
+      // 点一下搜索框就立刻把结果框显示出来（内容可以慢几百毫秒再出来）
+      q.addEventListener('focus', ensureSearchOpen);
+      q.addEventListener('mousedown', ensureSearchOpen);
+      q.addEventListener('click', ensureSearchOpen);
+      var liveSearchTimer = null;
+      q.addEventListener('input', function(){
+        ensureSearchOpen();
+        clearTimeout(liveSearchTimer);
+        var self = this;
+        liveSearchTimer = setTimeout(function(){
+          if (String(self.value || '').trim()) runSearch();
+          else if (results){ results.innerHTML = ''; results.setAttribute('data-wait', '0');
+            results.classList.remove('on'); }
+        }, 280);
+      });
+    }
+    if (results){
+      document.addEventListener('click', function(e){
+        if (!results.classList.contains('on')) return;
+        var t = e.target;
+        if (!t) return;
+        if (results.contains(t) || (q && q.contains && q.contains(t))) return;
+        if (qBtn && qBtn.contains && qBtn.contains(t)) return;
+        closeResults();
+      });
+      window.addEventListener('resize', function(){ if (results.classList.contains('on')) positionResults(); });
+    }
+    window.WX_RERENDER = function(){
+      var f = firstD, l = lastD, y = window.scrollY || 0;
+      if (f < 0){ return; }
+      resetList();
+      var p = Promise.resolve();
+      for (var i = f; i <= l; i++){
+        (function(di){ p = p.then(function(){ return appendDay(di); }); })(i);
+      }
+      p.then(function(){ if (window.scrollTo) window.scrollTo(0, y); });
+    };
+    if (hit) hit.textContent = '共 ' + fmtCount(META.total || 0) + ' 条';
+    var started = revealHash();
+    if (!started){
+      var startKey = (META.day && dayIndexOf(META.day) >= 0) ? META.day : (DAYS[0] && DAYS[0].key);
+      if (startKey) revealDayKey(startKey, -1).then(function(){ fillViewport(); });
+      else list.innerHTML = '<div class="empty">（没有可显示的消息）</div>';
+    }
+  } else {
+    window.WX_RERENDER = function(){ applyFilter(''); };
+    if (q){
+      q.addEventListener('input', function(){
+        clearTimeout(searchTimer);
+        ensureSearchOpen();
+        searchTimer = setTimeout(runSearch, 260);
+      });
+      q.addEventListener('keydown', function(e){
+        if (e.key === 'Escape') closeResults();
+        if (e.key === 'Enter'){ clearTimeout(searchTimer); runSearch(); }
+      });
+    }
+    if (qBtn) qBtn.addEventListener('click', runSearch);
+    if (qFrom) qFrom.addEventListener('change', runSearch);
+    if (qTo) qTo.addEventListener('change', runSearch);
+    if (qClear) qClear.addEventListener('click', function(){
+      if (q) q.value = '';
+      if (qFrom) qFrom.value = '';
+      if (qTo) qTo.value = '';
+      clearTimeout(searchTimer);
+      runSearch();
+    });
+    if (results) document.addEventListener('click', function(e){
+      if (!results.contains(e.target) && e.target !== q && e.target !== qBtn) closeResults();
+    });
+    if (hit) hit.textContent = '共 ' + fmtCount(DATA.length) + ' 条';
+    if (DATA.length){
+      renderBatchLocal();
+      renderBatchLocal();
+      setTimeout(revealHash, 60);
+    } else {
+      list.innerHTML = '<div class="empty">（这一天没有消息）</div>';
+    }
+  }
+})();
+</script>
+<footer class="tip">连贯模式 · 滚动到底部会自动加载后面那几天（数据在 days 文件夹里）</footer>
+</body></html>

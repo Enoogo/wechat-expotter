@@ -1,6 +1,14 @@
 # WeChat Expotter 8.5.0
 
-把 Windows 电脑版微信中已同步的聊天记录和朋友圈保存为可离线阅读的网页。需要跨会话找消息、核对媒体或统计互动时，用配套的 **AnalysisTool** 打开同一份归档即可。
+把Windows微信聊天记录和朋友圈保存为可离线阅读的网页。配套有功能丰富的分析工具**AnalysisTool**，打开同一份归档即可分析。分析功能强大而简洁，可以统计消息类型，消息条数，根据朋友圈推知共同好友。
+
+也支持安装防撤回。防撤回支持自定义撤回显示的消息。
+
+朋友圈还带点赞和评论的精确到秒的时间。聊天记录的头像、图片、视频、聊天记录转发、红包、转账等都能导出。
+
+导出后的页面是分片存储的，浏览起来非常丝滑。样式也可以自由调整。
+
+**界面非常丑，但是非常好用。而且导出之后的界面也不丑。跟微信原生差不多。**
 
 **[下载 Windows x64 便携版](https://github.com/Enoogo/wechat-expotter/releases/latest/download/wechat-expotter-windows-x64.zip)** · [所有版本](https://github.com/Enoogo/wechat-expotter/releases) · [从源码运行](#从源码运行) · [常见问题](#常见问题)
 
